@@ -1,73 +1,54 @@
 # Lextide <img src="src/lextide/desktop/assets/brand/lextide-symbol-editable.svg" width="64" height="64" alt="Lextide logo" />
 
-**A Text-to-Speech and Listening Studio.**
+**Turn reading material into English listening practice on macOS.** Import a document or paste a screenshot, review the text in Studio, then create an MP3 and sentence-level SRT subtitles. In Listen, follow the current sentence or click another one to hear it again.
 
-Turn written content into natural speech, synchronized subtitles, and a focused listening experience.
+Choose **Microsoft Edge TTS (online)** to send the reviewed text with your approval for that run, or **Kokoro (offline)** to generate speech on your Mac after installing its runtime and model. The interface is available in English and 简体中文. You can also import your own Chinese subtitles and read both languages together.
 
-Lextide is a Python learning project for macOS: prepare a reading script, explicitly approve online speech or use an optional offline engine, and keep the resulting MP3 and sentence-level SRT on your own computer. The interface supports **English and 简体中文**.
+[Run from source](#run-from-source-on-macos) · [Explore the repository](#repository-guide) · [Python learning guide (中文)](docs/LEARNING_GUIDE.md)
 
-Lextide is developed with **Python as its sole project-authored programming language**. Native macOS functionality is accessed through Python bindings (PyObjC) and the desktop interface is built with PySide6. Third-party native frameworks, system APIs and declarative assets — JSON, TOML, Markdown, SVG, QSS — are of course not Python, and are not counted as project-authored code.
+**Which version am I looking at?** [v0.10.0](https://github.com/adlerliu27-ai/lextide/releases/tag/v0.10.0) is the latest tagged source release. The screenshots and instructions below describe `main`, which also includes the updated interface, side-by-side OCR review and Python-based macOS utilities (G10.2.3). GitHub distributes source code only.
 
-**0.6.1 is the first public source release.** G1–G6 passed independent engineering validation and user acceptance; the two G6 findings in Edge quotation metadata and mixed English/Chinese preparation were retested and are closed (`G6_PASS` / `USER_ACCEPTED`).
+## Repository guide
 
-The latest public **release** is [v0.10.0](https://github.com/adlerliu27-ai/lextide/releases/tag/v0.10.0); its tag and source archive are unchanged. This repository publishes **source only**.
+| Path | What you'll find |
+| --- | --- |
+| [`src/lextide/`](src/lextide/) | The application. Start with [the desktop interface](src/lextide/desktop/), [speech engines](src/lextide/engines/) or [long-document processing](src/lextide/longform/). |
+| [`examples/`](examples/) | Short and long English passages, plus a [paired English passage](examples/bilingual_english.txt) and [Chinese subtitles](examples/bilingual_chinese.txt) for trying bilingual playback. |
+| [`docs/`](docs/) | Guides to [text preparation](docs/TEXT_PREPARATION.md) and [Chinese subtitles](docs/BILINGUAL_SUBTITLES.md) (both in Chinese), OCR test results and release notes. |
+| [`offline-runtime/`](offline-runtime/) | The separate Python 3.13 environment and locked dependencies for Kokoro. See [offline setup](#online-and-offline-engines) for the model installation step. |
+| [`scripts/`](scripts/) | Build the macOS app, run OCR benchmarks and check the packaged interface. |
+| [`packaging/macos/`](packaging/macos/) | The PyInstaller build specification, app launcher and bundled license notices. |
+| [`tests/`](tests/) | Regression tests for text review, audio, subtitle timing, OCR, desktop interaction and task recovery. |
+| [`.github/workflows/`](.github/workflows/) | The [GitHub Actions workflow](.github/workflows/ci.yml) that checks code style and runs offline tests. |
 
-`main` now carries the **G10.2.3 Python-only milestone** (`0.10.0` internals): the refined native interface, the OCR original-image comparison, the dynamic idle/loaded player, the playback-rate label fix, and the migration of the project-authored Vision OCR helper and macOS QA automation from Swift/AppleScript to Python. Those changes are **in `main` only** — the `v0.10.0` release archive predates them.
+At the root, [`pyproject.toml`](pyproject.toml) defines the package and CLI, [`.python-version`](.python-version) selects the development interpreter, [`uv.lock`](uv.lock) pins dependencies, and [`.gitignore`](.gitignore) excludes generated and local files. For contributions, start with [CONTRIBUTING.md](CONTRIBUTING.md). For reuse, see the [MIT code license](LICENSE), [asset terms](ASSETS_LICENSE.md), [trademark policy](TRADEMARKS.md) and [third-party notices](THIRD_PARTY_NOTICES.md).
 
-The source code is released under the [MIT License](LICENSE). Brand artwork is reserved and governed by [TRADEMARKS.md](TRADEMARKS.md); the exact asset scope is in [ASSETS_LICENSE.md](ASSETS_LICENSE.md). This release is **source only** — it does not include, and does not authorize, a public `.app` distribution.
+## Studio and Listen
 
-### Current interface (`main`, G10.2.3 milestone)
+| Studio · prepare the passage | Listen · follow the recording |
+| --- | --- |
+| ![Studio with the source text, editable reading draft, voice and rate](docs/images/carbon/studio.png) | ![Listen with a timestamp column and English and Chinese subtitles aligned beneath one another](docs/images/carbon/listen.png) |
 
-> **Source in `main`, no new binary release.** These screenshots show the interface that `main` builds.
-> There is still **no signed or notarized `.app`** — the repository ships source only, and the
-> `v0.10.0` release archive predates this layout.
+<details>
+<summary>More screenshots: OCR review, Focus View, Overview and dark mode</summary>
 
-| | |
-|---|---|
-| ![Overview](docs/images/carbon/overview.png) | ![Studio](docs/images/carbon/studio.png) |
-| **Overview** — restored workspace view, recent sessions, idle player | **Studio** — source and reading text, voice and rate dock |
-| ![Listen](docs/images/carbon/listen.png) | ![Focus View](docs/images/carbon/focus.png) |
-| **Listen** — bilingual subtitles, timestamps, current-sentence highlight | **Focus View** — subtitles only |
-| ![OCR review](docs/images/carbon/ocr-review.png) | ![Dark mode](docs/images/carbon/overview-zh-dark.png) |
-| **OCR review** — original image beside the editable result | **Dark mode** — 简体中文 |
+| Review OCR beside the original image | Read in Focus View |
+| --- | --- |
+| ![Original image beside the editable OCR text](docs/images/carbon/ocr-review.png) | ![Listen in Focus View with the transcript and playback controls](docs/images/carbon/focus.png) |
+| **Overview** | **Overview in Simplified Chinese, dark mode** |
+| ![Overview with recent sessions](docs/images/carbon/overview.png) | ![Overview in Simplified Chinese using the dark theme](docs/images/carbon/overview-zh-dark.png) |
 
-Earlier released interfaces are kept in [docs/images](docs/images) for comparison.
+</details>
+
+[Earlier interface screenshots](docs/images/)
 
 ## What it does
 
-- Native PySide6 desktop: Overview, Studio, Library, Listen, Tasks and Settings.
-- Local TXT, Markdown, DOCX and **text-layer** PDF import; preserved source and editable speech previews.
-- **Text Processing → English Only / 文本处理 → 仅英文** immediately prepares an editable local preview using the existing translation-removal rules. It recognizes bounded translation spans, including joined bilingual text and translations containing names or numbers. Uncertain passages remain visible for review; synthesis with an English voice is blocked while Chinese text remains. This is not automatic translation or a general language detector. The conservative and enhanced Python cleaning APIs remain available.
-- Review the visible reading text, then explicitly confirm the online transmission for each run (the consent dialog shows the exact text, its SHA-256, voice and rate). Each click captures a fresh text/settings snapshot and SHA-256; changes during preparation invalidate that click.
-- Kokoro ONNX offline speech with separately installed runtime and verified models; no silent online fallback.
-- Long-document chunks, validated raw PCM cache, pause/cancel/resume, atomic local exports and historical manifest compatibility.
-- Local MP3 playback with sentence subtitles, adjustable transcript size (12–40 px), light/dark themes.
-- **English Only** (default) or **English + Chinese** subtitle display; import an existing Chinese SRT/TXT, review every mapped cue before saving, and edit Chinese text per cue. Translations stay in separate local JSON; the English SRT and audio remain unchanged.
+1. **Prepare the text.** Paste a passage or import TXT, Markdown, DOCX or a PDF with a text layer. For a PNG, JPEG or clipboard image, run OCR locally and check the result. **English Only** prepares an editable preview from bilingual material and keeps the original. Ambiguous passages remain available for manual review.
+2. **Choose a voice and generate.** Studio shows the resolved engine, voice and speaking rate, including in Auto mode. Available American voices include Guy and Aria on Edge, and Michael and Heart on Kokoro. Long jobs support pause, cancel and resume. A failed offline run never switches to online synthesis.
+3. **Listen sentence by sentence.** Play the local MP3 with its timed transcript. Click a sentence to seek, press Space to play or pause, or use Cmd+Shift+F for Focus View. Import an existing Chinese TXT or SRT to add a second line under each English cue. Edits to the Chinese text leave the English SRT and audio intact.
 
-### Python-only implementation notes
-
-- Apple Vision OCR runs in a Python worker (`src/lextide/desktop/vision_ocr_worker.py`) through PyObjC, in a separate
-  subprocess with the same JSON contract, timeouts and size limits as before.
-- The frozen-app OCR QA automation (`scripts/qa_frozen_ocr.py`) is Python + PySide6 + Accessibility; it no longer uses
-  AppleScript or `osascript`.
-- Building the macOS bundle no longer compiles any project-specific Swift helper.
-- **Tesseract remains the default local OCR engine.** Apple Vision is an optional engine.
-
-**First-time PyObjC initialisation.** In a brand-new Python virtual environment the very first import of the native
-Vision bindings can take several seconds (measured 9–14 s on the development machine) because macOS scans the new
-native libraries. Lextide's language query budget is 3 s and the recognition budget is 8 s, so run a one-off warm-up
-before using Apple Vision from source:
-
-```bash
-uv sync --locked --extra desktop --group dev --group bundle --python 3.14
-uv run python -m lextide.desktop.vision_ocr_worker --languages
-```
-
-The second call should drop to roughly 150–200 ms. The frozen `.app` is not affected by this and answers in well under
-half a second. First-time Apple Vision recognition can still be affected by ordinary macOS cold-start behaviour; timings
-are not guaranteed to be identical on every machine.
-
-**Not implemented:** screen region capture, scanned-PDF OCR, automatic subtitle translation, word-level alignment, cloud accounts, auto-updates and Windows packaging. Local PNG and JPEG recognition is available in Studio. Windows development is a separate future project.
+Scanned-PDF OCR, built-in screen capture, automatic translation, word-level alignment, cloud accounts, auto-updates and Windows packaging are outside the current feature set. For a scanned page, you can import a PNG or JPEG of the text.
 
 ## Run from source on macOS
 
@@ -96,20 +77,20 @@ In Settings, select the actual FFmpeg and ffprobe executables if discovery canno
 
 1. **Settings → Language / 语言 → English or 简体中文 → Save Settings.** The language changes immediately after saving. A language-only save keeps the current editor, selection, engine settings, task and player instances. Existing settings default to English.
 2. **Listen → Text size** is a non-editable dropdown, default 18 px. Selection applies immediately and is saved automatically; it only changes the display.
-3. **Studio → Text Processing:** choose **Keep Original / 保留原文** or **English Only / 仅英文**. Selecting English Only prepares the English preview locally; no separate Cleaning Mode selection is needed. Review the result before generating. Replacing a manually edited draft requires confirmation, and the original is retained.
-4. The original remains available. Replacing an edited draft asks for confirmation and remains undoable. Expand **Review changes / 查看更改** for details, then check the visible **Reading text / 朗读文本**. Ready Kokoro runs use **Generate Audio**; Edge runs use **Send to Edge & Generate** beside the explicit upload notice. Local preparation checks that the click's exact text and settings remain current. If normalization changes the text, the result is shown and a new click is required before anything is sent.
+3. **Studio → Text Processing:** select **English Only / 仅英文** to preview the English extracted from the source. You can generate directly from that preview or apply it to the reading draft. Reapplying over manual edits asks for confirmation; the original remains available.
+4. Check the visible **Reading text / 朗读文本**, voice and rate, then click **Generate Audio**. A ready Kokoro run starts locally. For Edge, review the exact text and settings in the online confirmation dialog and approve that run. If normalization changes the draft, review the updated text and click Generate again.
 
 See [text preparation rules and limits](docs/TEXT_PREPARATION.md). The enhanced rules can remove clear translations adjacent to completed English sentences or separated by `|` / `：`, including repeated names and numbers inside those translations. They do not delete an entire mixed line solely because its Chinese-character ratio is high. Ambiguous mixed text, Chinese names that belong inside English sentences, unfamiliar scripts and uncertain OCR breaks require manual review. A Chinese-only document does not produce invented English; an empty result cannot synthesize. The GUI and submission boundary check the final draft before starting: retained Chinese must be edited before an English voice or English Only request can run. The check does not silently change approved text or use a global Chinese ban for other-language voices.
 
-### Local image OCR (macOS development candidate)
+### Local image OCR
 
 In Studio, choose **Import file**, select a PNG, JPG or JPEG, select the languages visible in the image and click **Recognize locally**. Tesseract is the default. Install the executable and local `eng` and `chi_sim` language data separately. For a nonstandard executable, set `LEXTIDE_TESSERACT` to its absolute path before starting the app. English mode requires `eng`. Both Chinese modes use `chi_sim+eng` for Chinese text containing numbers and names.
 
-Check the extracted original and edit the reading draft before generation. English Only can prepare a local English preview. Recognition leaves the original image on disk. Sending the final reading text to Edge requires the separate Studio send action.
+Check the extracted original and edit the reading draft before generation. English Only can prepare a local English preview. Recognition leaves the original image on disk. Using Edge with the resulting reading text requires separate approval.
 
 The tested layout is clear horizontal single-column print. Mixed-language text can lose or misread a line, especially in columns or rotated images. The language check detects a completely missing expected script. Review each line against the image. [Chinese OCR baseline](docs/g10/OCR_BASELINE.md)
 
-Apple Vision is an optional local provider. The development bundle includes its helper. On the test Mac, accurate recognition exceeded the eight-second limit. Choose Tesseract explicitly if that happens. [Vision setup](docs/g10/VISION_HELPER.md)
+Apple Vision is an optional local provider. On `main`, the development bundle calls Vision through a Python worker. On the test Mac, accurate recognition exceeded the eight-second limit. Choose Tesseract explicitly if that happens. [Vision setup](docs/g10/VISION_HELPER.md)
 
 ### Existing Chinese subtitles
 
@@ -182,6 +163,31 @@ The output directory must be new. The builder records the commit, source hashes,
 
 This is an ad-hoc development bundle: **SIGNING_PENDING / NOTARIZATION_PENDING / LICENSE_REVIEW_PENDING**. Gatekeeper may block it; it is not a signed/notarized public installer. Source publication does not require buying Apple Developer Program. See [build/install/runtime guidance](docs/release/G5_RELEASE.md) and [license audit](docs/release/G5_LICENSE_AUDIT.md). Do not disable system protection to test distribution.
 
+### How the macOS integration works
+
+Lextide uses Python for its project-authored programming code, PySide6 for its interface and PyObjC for access to Apple frameworks.
+
+- Apple Vision OCR runs in a Python worker (`src/lextide/desktop/vision_ocr_worker.py`) through PyObjC, in a separate
+  subprocess with the same JSON contract, timeouts and size limits as before.
+- The frozen-app OCR QA automation (`scripts/qa_frozen_ocr.py`) is Python + PySide6 + Accessibility; it no longer uses
+  AppleScript or `osascript`.
+- Building the macOS bundle no longer compiles any project-specific Swift helper.
+- **Tesseract remains the default local OCR engine.** Apple Vision is an optional engine.
+
+**First-time PyObjC initialisation.** In a brand-new Python virtual environment the very first import of the native
+Vision bindings can take several seconds (measured 9–14 s on the development machine) because macOS scans the new
+native libraries. Lextide's language query budget is 3 s and the recognition budget is 8 s, so run a one-off warm-up
+before using Apple Vision from source:
+
+```bash
+uv sync --locked --extra desktop --group dev --group bundle --python 3.14
+uv run python -m lextide.desktop.vision_ocr_worker --languages
+```
+
+The second call should drop to roughly 150–200 ms. The frozen `.app` is not affected by this and answers in well under
+half a second. First-time Apple Vision recognition can still be affected by ordinary macOS cold-start behaviour; timings
+are not guaranteed to be identical on every machine.
+
 ## Tests and learning
 
 For the core-only offline CI environment (without Qt, Kokoro models or network TTS):
@@ -202,7 +208,9 @@ mkdir -p .artifacts
 QT_QPA_PLATFORM=offscreen .venv/bin/pytest --basetemp=.artifacts/local-pytest
 ```
 
-Pytest blocks socket/DNS traffic. Tests use mocks for TTS plus small generated PCM fixtures when FFmpeg is available. A mock does not establish real service reliability or audio quality. The minimal GitHub Actions workflow runs lint, compile and an explicit offline subset without models, credentials or text uploads. Real GUI/TTS/installation acceptance remains separate.
+Pytest blocks socket/DNS traffic. Tests use mocks for TTS plus small generated PCM fixtures when FFmpeg is available. A mock does not establish real service reliability or audio quality. GitHub Actions runs lint, compilation, an offline core subset and OCR review regressions with Qt and FFmpeg. These checks use no model downloads or online synthesis. Real GUI/TTS/installation acceptance remains separate.
+
+Lextide first published source at [v0.6.1](https://github.com/adlerliu27-ai/lextide/releases/tag/v0.6.1).
 
 Start reading with the [Python learning guide](docs/LEARNING_GUIDE.md), then the [contribution guide](CONTRIBUTING.md). Main interfaces:
 
@@ -217,7 +225,7 @@ Start reading with the [Python learning guide](docs/LEARNING_GUIDE.md), then the
 
 ## Privacy, licenses and limits
 
-Source documents, prepared drafts, Chinese subtitle attachments, task files, cached PCM and exported audio stay local unless the user explicitly approves online TTS. A new Studio run uses the visible **Reading text**, the upload notice and **Send to Edge & Generate** to authorize one fresh snapshot; permission is not saved for reuse. Resuming a saved online task still opens the separate confirmation dialog with that task's exact text and SHA-256, starting unchecked; the editor may contain different text. There is no telemetry or automatic content upload. Task folders contain private text; do not publish them or full diagnostic records.
+OCR images, original documents, Chinese subtitle attachments, cached audio and exports stay on your computer. If you choose Edge, Studio shows the exact reading text, SHA-256, voice and rate before sending the approved text and voice settings to Microsoft. The consent box starts unchecked for each run. Changing the draft or settings invalidates that approval. Resuming an online task requires fresh approval for the saved task's text, even if the editor now shows a different passage. Lextide has no telemetry. Task folders and diagnostic records can contain private text.
 
 `.artifacts`, virtual environments, models, audio, app bundles and local handoffs are excluded from source publication. Integrity hashes detect changes but are not signatures against simultaneous malicious changes to both file and manifest. New clean-text metadata lives in an optional `document-review.json` field; historical schema 1/2/3 artifacts remain readable.
 
