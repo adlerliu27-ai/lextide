@@ -1,9 +1,11 @@
 """Bounded calls to the pinned public Edge adapter. Never log upstream errors or text."""
 
 import asyncio
+import errno
 import hashlib
 import html
 import os
+import shutil
 import socket
 import ssl
 import tempfile
@@ -83,6 +85,32 @@ async def _catalogue() -> frozenset[str]:
     return frozenset(voice["ShortName"] for voice in voices)
 
 
+def _stage_complete_stream(part: Path, destination: Path, expected: str) -> None:
+    """Install only into the caller's private staging area, always exclusively."""
+    try:
+        os.link(part, destination)
+        return
+    except OSError as exc:
+        if exc.errno not in {errno.ENOTSUP, errno.EOPNOTSUPP, errno.ENOSYS}:
+            raise
+    # Some removable volumes cannot hard-link. Never reopen an existing target
+    # or repeat a successful network request just to move a validated stream.
+    created = False
+    try:
+        with part.open("rb") as source, destination.open("x+b") as target:
+            created = True
+            shutil.copyfileobj(source, target)
+            target.flush()
+            os.fsync(target.fileno())
+            target.seek(0)
+            if hashlib.file_digest(target, "sha256").hexdigest() != expected:
+                raise ValidationError("在线音频暂存校验失败。")
+    except BaseException:
+        if created:
+            destination.unlink(missing_ok=True)
+        raise
+
+
 async def _stream(text: str, destination: Path, settings: Settings) -> EngineResult:
     # Every retry owns a fresh file, digest, metadata list and upstream generator.
     communicate = edge_tts.Communicate(
@@ -130,7 +158,7 @@ async def _stream(text: str, destination: Path, settings: Settings) -> EngineRes
                 )
             target.flush()
             os.fsync(target.fileno())
-        os.link(part, destination)  # Exclusive publication. Never overwrite an earlier result.
+        _stage_complete_stream(part, destination, digest.hexdigest())
     return EngineResult(boundaries, True, byte_count, digest.hexdigest())
 
 

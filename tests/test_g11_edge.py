@@ -1,7 +1,9 @@
 """Fault injection at the public edge-tts API. No external synthesis."""
 
 import asyncio
+import errno
 import hashlib
+import os
 import ssl
 
 import aiohttp
@@ -217,3 +219,37 @@ def test_cancel_after_catalogue_stops_before_first_text_request(upstream, tmp_pa
     with pytest.raises(asyncio.CancelledError):
         synth(engine, tmp_path / "audio")
     assert calls == ["catalogue"]
+
+
+@pytest.mark.parametrize("race", [True, False])
+def test_stream_staging_on_volume_without_hard_links(engine, upstream, tmp_path, monkeypatch, race):
+    target = tmp_path / "audio"
+
+    def unsupported(part, destination):
+        if race:
+            destination.write_bytes(b"existing")
+        raise OSError(errno.ENOTSUP, "No hard links")
+
+    monkeypatch.setattr(os, "link", unsupported)
+    if race:
+        with pytest.raises(FileExistsError):
+            synth(engine, target)
+        assert target.read_bytes() == b"existing"
+    else:
+        result = synth(engine, target)
+        assert result.audio_sha256 == hashlib.sha256(b"abc").hexdigest()
+        assert target.read_bytes() == b"abc"
+    assert upstream[1] == ["catalogue", "stream"]
+    assert not list(tmp_path.glob(".edge-*"))
+
+
+def test_copy_damage_rejected_before_staging(engine, upstream, tmp_path, monkeypatch):
+    def unsupported(*args):
+        raise OSError(errno.ENOTSUP, "No hard links")
+
+    monkeypatch.setattr(os, "link", unsupported)
+    monkeypatch.setattr("shutil.copyfileobj", lambda src, out: out.write(b"ab"))
+    with pytest.raises(StudioError, match="暂存校验失败"):
+        synth(engine, tmp_path / "audio")
+    assert not (tmp_path / "audio").exists()
+    assert upstream[1] == ["catalogue", "stream"]
