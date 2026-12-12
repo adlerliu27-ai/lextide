@@ -1,0 +1,36 @@
+name: Windows x64 packaging preflight (internal)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  preflight:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUTF8: "1"
+      QT_QPA_PLATFORM: offscreen
+      UV_NO_PROGRESS: "1"
+    steps:
+      - name: Check out the selected revision
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Set up pinned uv and CPython
+        uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e
+        with:
+          version: "0.12.5"
+          python-version: "3.13"
+          enable-cache: false
+      - name: Install only the main locked desktop, test and build groups
+        run: uv sync --locked --python 3.13 --extra desktop --group dev --group bundle
+      - name: Run the isolated packaging tests
+        run: uv run --offline --no-sync python -m pytest -o addopts= -p no:cacheprovider -q --basetemp="$env:RUNNER_TEMP/pytest-win" packaging/windows/test_packaging.py
+      - name: Enforce Windows runtime prerequisites
+        run: uv run --offline --no-sync python packaging/windows/portable.py check
+      - name: Build and smoke-test the local QA archive only
+        run: uv run --offline --no-sync python packaging/windows/portable.py build --output "$env:RUNNER_TEMP/lextide-qa"
