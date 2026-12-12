@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import re
 import shutil
 import stat
 import tempfile
@@ -31,6 +32,7 @@ from .media import (
     validate_export_audio,
     validate_export_srt,
     validate_pcm,
+    verify_timeline,
 )
 from .roundtrip import validate_sample_roundtrip
 from .storage import (
@@ -436,6 +438,47 @@ async def _online_chunk(task: Path, synthesis) -> dict:
             await asyncio.gather(request, return_exceptions=True)
 
 
+def _recover_publication(task: Path, state: dict, ffmpeg, ffprobe) -> Path | None:
+    """Resume a verified directory rename interrupted before task.json was committed."""
+    pending = state.get("pending_export")
+    if pending is None:
+        return None
+    if (
+        state["status"] not in {"verifying", "failed", "paused", "cancelled"}
+        or not isinstance(pending, dict)
+        or not isinstance(pending.get("name"), str)
+        or not re.fullmatch(r"job-[0-9a-f]{32}", pending["name"])
+    ):
+        raise ValidationError("Invalid pending export checkpoint.")
+    destination = safe_directory(task / "exports" / pending["name"])
+    if not destination.exists():
+        # Interruption before rename. Discard only the private staging area.
+        state.pop("pending_export")
+        return None
+    saved = read_json(destination / "manifest.json")
+    if (
+        file_sha256(destination / "manifest.json") != pending.get("sha256")
+        or saved.get("job_id") != state["job_id"]
+        or saved.get("export_key") != state["export_key"]
+        or saved.get("text_sha256") != state["inputs"]["tts.txt"]
+    ):
+        raise ValidationError("Pending export does not match its task.")
+    verify_export(destination, ffmpeg=ffmpeg, ffprobe=ffprobe)
+    # A journaled, renamed directory has now passed full re-verification.
+    state["status"] = "verifying"
+    _complete_publication(task, state, destination)
+    return destination
+
+
+def _complete_publication(task: Path, state: dict, destination: Path) -> None:
+    # A failed checkpoint must retain the journal, even if directory rename succeeded.
+    final = dict(state, export_path=str(destination.relative_to(task)), last_error=None)
+    final.pop("pending_export")
+    _transition(task, final, "completed")
+    state.clear()
+    state.update(final)
+
+
 async def run_task(
     task: Path,
     *,
@@ -513,6 +556,12 @@ async def run_task(
                     (
                         task / "cancel.request"
                     ).unlink()  # Explicit resume supersedes only an older request.
+                if "pending_export" in manifest:
+                    if _cancelled(task, manifest):
+                        return None
+                    recovered = _recover_publication(task, manifest, ffmpeg, ffprobe)
+                    if recovered is not None:
+                        return recovered
             if manifest["status"] in ACTIVE:
                 manifest["status"] = "paused"
                 manifest["last_error"] = {"code": "INTERRUPTED_CHECKPOINT", "phase": "recovery"}
@@ -652,6 +701,9 @@ async def run_task(
                 raise StudioError(
                     code, "长文任务未完成；已完成块保留，可检查后 resume。", 6
                 ) from None
+            finally:
+                if work.exists() and any(work.iterdir()):
+                    _clean_work(task)
 
 
 def _finish_export(
@@ -747,6 +799,15 @@ def _finish_export(
         },
     }
     _validate_export_identity(manifest)
+    if (
+        any(item["status"] != "completed" for item in task_manifest["chunks"])
+        or _read_text(stage / "subtitles.srt", ARTIFACT_LIMITS["subtitles.srt"]) != srt
+        or _read_text(stage / "subtitle.txt", ARTIFACT_LIMITS["subtitle.txt"]) != text
+        or read_json(stage / "sentences.json") != sentences
+        or manifest["artifacts"]["audio.mp3"]["sha256"] != result.audio_sha256
+    ):
+        raise ValidationError("Staged media or subtitles do not match the verified result.")
+    verify_timeline(manifest, read_json(stage / "plan.json"), sentences["boundaries"])
     _bounded_json(manifest)
     atomic_json(stage / "manifest.json", manifest)
     _fsync_dir(stage)
@@ -755,10 +816,14 @@ def _finish_export(
     with exclusive_lock(task / ".cancel.lock"):
         if _cancelled(task, task_manifest):
             return None
+        task_manifest["pending_export"] = {
+            "name": destination.name,
+            "sha256": file_sha256(stage / "manifest.json"),
+        }
+        _save(task, task_manifest)
         stage.rename(destination)
         _fsync_dir(destination.parent)
-        task_manifest["export_path"] = str(destination.relative_to(task))
-        _transition(task, task_manifest, "completed")
+        _complete_publication(task, task_manifest, destination)
     return destination
 
 
@@ -768,6 +833,8 @@ def _validate_export_identity(manifest: dict) -> None:
     model = manifest["model"]
     if (
         canonical_key(config) != manifest["config_key"]
+        or manifest["consent"]["confirmed_text_sha256"] != manifest["text_sha256"]
+        or manifest["consent"]["allow_online"] is not engine["online"]
         or engine != config["raw_engine"]
         or engine["engine_id"] != config["settings"]["engine"]
         or type(engine["online"]) is not bool
@@ -811,6 +878,7 @@ def verify_export(path: Path, *, ffmpeg: str | None = None, ffprobe: str | None 
             or manifest["timing"]["level"] != "sentence"
             or manifest["original_sha256"] != manifest["artifacts"]["original.txt"]["sha256"]
             or manifest["text_sha256"] != manifest["artifacts"]["tts.txt"]["sha256"]
+            or manifest["text_sha256"] != manifest["artifacts"]["subtitle.txt"]["sha256"]
             or manifest["stream"]["audio_bytes"] != manifest["artifacts"]["audio.mp3"]["bytes"]
             or manifest["stream"]["audio_sha256"] != manifest["artifacts"]["audio.mp3"]["sha256"]
         ):
@@ -841,8 +909,10 @@ def verify_export(path: Path, *, ffmpeg: str | None = None, ffprobe: str | None 
         elif audio["decoded_samples_per_channel"] != effective["samples"]:
             # Legacy G3 exports were accepted only with exact sample equality.
             raise ValueError
+        boundaries = read_json(path / "sentences.json")["boundaries"]
+        verify_timeline(manifest, plan, boundaries)
         expected_srt, coverage = prepare_export_subtitles(
-            read_json(path / "sentences.json")["boundaries"],
+            boundaries,
             audio_duration_ms=audio["duration_ms"],
             expected_text=_read_text(path / "tts.txt", ARTIFACT_LIMITS["tts.txt"]),
             timing_source=manifest["timing"]["source"],

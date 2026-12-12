@@ -64,7 +64,7 @@ async def synthesize_job(
     ffprobe: str | None = None,
 ) -> Path:
     settings.validate()
-    if engine.online and not allow_online:
+    if engine.online and allow_online is not True:
         raise StudioError("ONLINE_NOT_AUTHORIZED", "缺少 --allow-online，未发送请求。", 3)
     if confirmed_sha256 != prepared.sha256:
         raise StudioError("TEXT_NOT_CONFIRMED", "确认指纹不匹配；请重新预览当前文本。", 3)
@@ -104,7 +104,9 @@ async def synthesize_job(
             or _sha256(audio_path) != result.audio_sha256
         ):
             raise ValidationError("音频与收到的流字节数/哈希不一致。")
-        audio_report = validate_audio(audio_path, ffmpeg=media_tools[0], ffprobe=media_tools[1])
+        audio_report = validate_audio(
+            audio_path, ffmpeg=media_tools[0], ffprobe=media_tools[1], stream=engine.online
+        )
         srt, subtitle_report = prepare_subtitles(
             result.boundaries,
             audio_duration_ms=audio_report["duration_ms"],

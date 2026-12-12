@@ -118,6 +118,7 @@ def _frame_header(data: bytes, offset: int) -> dict:
         "channels": channels,
         "samples_per_frame": 1152 if version_bits == 3 else 576,
         "frame_bytes": frame_bytes,
+        "main_data_offset": 4 + crc_bytes + side_info_bytes,
         "bitrate_kbps": bitrate,
     }
 
@@ -281,6 +282,32 @@ def _read_audio(path: Path, *, max_input_bytes: int = MAX_INPUT_BYTES) -> bytes:
     return data
 
 
+def _check_stream_index(data: bytes, parsed: dict) -> bool:
+    """Reconcile any Info/Xing sizes advertised by an incoming MP3.
+
+    Unindexed raw streams (including common Edge responses) have no external
+    frame count. Their decoded length and sentence coverage are separate checks.
+    """
+    start = parsed["audio_start"]
+    header = _frame_header(data, start)
+    first = data[start : start + header["frame_bytes"]]
+    offset = header["main_data_offset"]
+    if first[offset : offset + 4] not in (b"Info", b"Xing"):
+        return False
+    flags = int.from_bytes(first[offset + 4 : offset + 8], "big")
+    offset += 8
+    if offset > len(first) or flags & ~15 or parsed["frames"] <= 1:
+        raise ValidationError("Invalid Info/Xing header or missing MP3 payload.")
+    # The index counts itself in bytes, but not in audio frames.
+    for flag, expected in ((1, parsed["frames"] - 1), (2, parsed["audio_end"] - start)):
+        if flags & flag:
+            field = first[offset : offset + 4]
+            if len(field) != 4 or int.from_bytes(field, "big") != expected:
+                raise ValidationError("Info/Xing counts differ from the received audio.")
+            offset += 4
+    return True
+
+
 def validate_audio(
     path: Path,
     *,
@@ -289,13 +316,16 @@ def validate_audio(
     max_input_bytes: int = MAX_INPUT_BYTES,
     max_duration_seconds: int = MAX_DURATION_SECONDS,
     decode_timeout_seconds: int = DECODE_TIMEOUT_SECONDS,
+    stream: bool = False,
 ) -> dict:
     """Validate one short MP3; duration is measured from decoded PCM samples.
 
     Tolerance is max(120 ms, three encoded frames), at most 216 ms for supported
     rates. This allows a metadata frame and encoder delay/padding, while bounding
     disagreements between parsed, probed, and decoded durations. Temporary files
-    live beside the input and are removed on success and failure.
+    live beside the input and are removed on success and failure. Online stream
+    validation also fingerprints decoded PCM for the subsequent WAV conversion.
+    G3 exports use the dedicated gapless roundtrip validator instead.
     """
     if type(decode_timeout_seconds) is not int or decode_timeout_seconds <= 0:
         raise ValidationError("Audio verification timeout must be a positive integer.")
@@ -305,6 +335,7 @@ def validate_audio(
     parsed = inspect_mp3(
         data, max_input_bytes=max_input_bytes, max_duration_seconds=max_duration_seconds
     )
+    indexed = stream and _check_stream_index(data, parsed)
     tolerance_ms = max(120.0, 3000 * parsed["samples_per_frame"] / parsed["sample_rate"])
     sample_rate, channels = parsed["sample_rate"], parsed["channels"]
     stride = channels * 2  # Signed 16-bit little-endian interleaved PCM.
@@ -359,12 +390,16 @@ def validate_audio(
             pcm_bytes = pcm.stat().st_size
             if pcm_bytes <= 0 or pcm_bytes > max_pcm_bytes or pcm_bytes % stride:
                 raise ValidationError("Decoded PCM has an invalid or excessive sample count.")
+            pcm_digest = hashlib.sha256() if stream else None
             non_silent = False
             with pcm.open("rb") as handle:
                 while chunk := handle.read(65536):
-                    if chunk != b"\x00" * len(chunk):
+                    if pcm_digest is not None:
+                        pcm_digest.update(chunk)
+                    if not non_silent and chunk != b"\x00" * len(chunk):
                         non_silent = True
-                        break
+                        if not stream:
+                            break
             if not non_silent:
                 raise ValidationError("Decoded audio contains only zero-valued PCM samples.")
     except OSError:
@@ -372,6 +407,16 @@ def validate_audio(
             "Temporary audio verification files could not be processed."
         ) from None
     samples = pcm_bytes // stride
+    # Edge sends raw 24 kHz mono frames with no gapless metadata. A decoder
+    # dropping a frame can be inside the generic 120 ms tolerance.
+    if (
+        stream
+        and not indexed
+        and sample_rate == 24000
+        and channels == 1
+        and samples != parsed["encoded_samples_per_channel"]
+    ):
+        raise ValidationError("Raw Edge audio decode disagrees with the MP3 frame count.")
     decoded_ms = samples * 1000 / sample_rate
     if (
         max(decoded_ms, probe_ms, parsed["duration_ms"])
@@ -389,6 +434,7 @@ def validate_audio(
         "sample_rate": sample_rate,
         "channels": channels,
         "codec": "mp3",
+        **({"pcm_sha256": pcm_digest.hexdigest()} if pcm_digest is not None else {}),
         "decoder_ok": True,
         "non_silent": True,
         "decoded_samples_per_channel": samples,

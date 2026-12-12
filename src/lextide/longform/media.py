@@ -54,7 +54,7 @@ def _hash(path: Path) -> str:
     return digest.hexdigest()
 
 
-def validate_pcm(path: Path) -> dict:
+def validate_pcm(path: Path, *, expected_pcm_sha256: str | None = None) -> dict:
     """Read every WAV frame in bounded blocks; reject truncated or hidden tails.
 
     Cached chunks must contain at least one nonzero sample and at most 600s.
@@ -116,6 +116,7 @@ def validate_pcm(path: Path) -> dict:
                 raise ValidationError("PCM data is missing or WAV metadata exceeds its limit.")
             stream.seek(0)
             samples = 0
+            digest_pcm = hashlib.sha256() if expected_pcm_sha256 is not None else None
             non_silent = False
             with wave.open(stream, "rb") as audio:
                 if (
@@ -130,10 +131,14 @@ def validate_pcm(path: Path) -> dict:
                 while block := audio.readframes(_IO_BYTES // 2):
                     if len(block) % 2:
                         raise ValidationError("PCM ends with an incomplete sample.")
+                    if digest_pcm is not None:
+                        digest_pcm.update(block)
                     samples += len(block) // 2
                     non_silent = non_silent or block != b"\0" * len(block)
                 if samples != audio.getnframes() or samples * 2 != data_bytes:
                     raise ValidationError("PCM decoded sample count differs from its header.")
+            if digest_pcm is not None and digest_pcm.hexdigest() != expected_pcm_sha256:
+                raise ValidationError("Chunk PCM differs from the verified stream decode.")
             if not non_silent:
                 raise ValidationError("PCM contains only zero-valued samples.")
             stream.seek(0)
@@ -223,6 +228,52 @@ def _derive_chunk_boundaries(
         )
     cap(len(derived) - 1, samples * _TICKS_PER_SECOND // SAMPLE_RATE, "cap_pcm_end")
     return derived, corrections
+
+
+def verify_timeline(manifest: dict, plan: dict, boundaries: list) -> None:
+    """Reconcile saved native chunk timings with the exported sample clock."""
+    chunks = manifest["chunks"]
+    effective = manifest["effective_settings"]
+    pause = manifest["config"]["pause_ms"] * SAMPLE_RATE // 1000
+    observed = _boundaries(boundaries)
+    position = cursor = 0
+    if (
+        len(chunks) != len(plan["chunks"])
+        or effective["chunk_count"] != len(chunks)
+        or effective["pause_samples"] != pause
+        or effective["sample_rate"] != SAMPLE_RATE
+    ):
+        raise ValidationError("Export chunk count or PCM profile is inconsistent.")
+    for index, (chunk, planned) in enumerate(zip(chunks, plan["chunks"], strict=True)):
+        metadata = chunk["metadata"]
+        count = metadata["samples"]
+        if (
+            type(count) is not int
+            or not 0 < count <= SAMPLE_RATE * MAX_CHUNK_SECONDS
+            or metadata["sample_rate"] != SAMPLE_RATE
+            or metadata["channels"] != 1
+            or metadata["timing_source"] != manifest["timing"]["source"]
+        ):
+            raise ValidationError("Inconsistent chunk samples or timing source.")
+        native = _boundaries(metadata["boundaries"])
+        _, report = prepare_subtitles(
+            native,
+            audio_duration_ms=_duration_ms(count),
+            expected_text=planned["text"],
+            timing_source=metadata["timing_source"],
+        )
+        derived, _ = _derive_chunk_boundaries(native, report, samples=count, chunk_index=index)
+        if index:
+            position += pause
+        offset = position * _TICKS_PER_SECOND // SAMPLE_RATE
+        for cue in derived:
+            expected = SentenceBoundary(offset + cue.offset_ticks, cue.duration_ticks, cue.text)
+            if cursor >= len(observed) or observed[cursor] != expected:
+                raise ValidationError("Exported cue differs from the native PCM timeline.")
+            cursor += 1
+        position += count
+    if cursor != len(observed) or position != effective["samples"]:
+        raise ValidationError("Unexpected global cue or sample count.")
 
 
 def _copy_new(source: Path, destination: Path) -> None:
@@ -434,7 +485,7 @@ class LongEngine:
         ffmpeg, ffprobe = resolve_media_tools(self.ffmpeg, self.ffprobe)
         mp3 = directory / "source.mp3"
         result = await self.edge.synthesize(text, mp3, self.settings, allow_online=allow_online)
-        report = validate_audio(mp3, ffmpeg=ffmpeg, ffprobe=ffprobe)
+        report = validate_audio(mp3, ffmpeg=ffmpeg, ffprobe=ffprobe, stream=True)
         if (
             result.stream_complete is not True
             or result.audio_sha256 != report["sha256"]
@@ -489,7 +540,15 @@ class LongEngine:
         )
         if code:
             raise ValidationError("Edge MP3 to raw PCM decoding failed.")
-        pcm = validate_pcm(directory / "audio.wav")
+        # Only compare raw bytes when decoding needs no resampling or downmix.
+        native = report["sample_rate"] == SAMPLE_RATE and report["channels"] == 1
+        pcm = validate_pcm(
+            directory / "audio.wav",
+            expected_pcm_sha256=report["pcm_sha256"] if native else None,
+        )
+        expected = report["decoded_samples_per_channel"] * SAMPLE_RATE
+        if abs(pcm["samples"] * report["sample_rate"] - expected) > report["sample_rate"]:
+            raise ValidationError("Chunk PCM duration differs from the verified stream decode.")
         return {
             "sample_rate": SAMPLE_RATE,
             "samples": pcm["samples"],
