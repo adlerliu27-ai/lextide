@@ -129,7 +129,7 @@ Qt 官方 LGPL 指引要求评估显著使用声明、许可证文本、对应�
 | PyInstaller | `pyinstaller-6.22.3.dist-info/licenses/COPYING.txt` |
 | hooks-contrib | `pyinstaller_hooks_contrib-2026.8.dist-info/licenses/LICENSE` |
 
-CPython 原文为 `/Library/Frameworks/Python.framework/Versions/3.14/lib/python3.14/LICENSE.txt`；其本机对应 documentation 原文为 `/Library/Frameworks/Python.framework/Versions/3.14/Resources/English.lproj/Documentation/_sources/license.rst.txt`，渲染版本为同级 documentation 的 `license.html`。已保存到项目 notices 目录。Python 官方也说明 incorporated-software 清单不完整，须结合实际二进制核查。[Python licenses](https://docs.python.org/3.14/license.html)
+CPython 原文为 `CPython-3.14-prefix/lib/python3.14/LICENSE.txt`；其本机对应 documentation 原文为 `CPython-3.14-prefix/Resources/English.lproj/Documentation/_sources/license.rst.txt`，渲染版本为同级 documentation 的 `license.html`。已保存到项目 notices 目录。Python 官方也说明 incorporated-software 清单不完整，须结合实际二进制核查。[Python licenses](https://docs.python.org/3.14/license.html)
 
 ## 7. 签名与公证只读结果
 

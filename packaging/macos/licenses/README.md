@@ -46,3 +46,12 @@ and the separately authorized signing/notarization process. See
 The external Homebrew FFmpeg 9.0.2 GPL-enabled binary, optional Kokoro runtime,
 eSpeak/phonemizer dependency chain, and model/voice assets are not licensed for
 redistribution by this collection and are outside the intended application payload.
+
+## Scope of the 0.11.0 source candidate
+
+The 90 entries above document the original collection. The public source selection
+retains 17 of those reference files. The remaining 73 CPython and Qt/PySide
+documentation files belong to the full local packaging collection. The collection
+manifest records provenance and does not list the contents of a particular download.
+For the six distributions with no wheel-collected file, see the
+[component mapping](../../../docs/release/THIRD_PARTY_MAPPING_0_11_0.md).

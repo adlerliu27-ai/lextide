@@ -184,8 +184,7 @@ def test_language_save_preserves_pending_consent_and_editor(desktop):
     snapshot = c.pending_submission
     language = "zh_CN" if current_language() == "en" else "en"
     w.language_combo.setCurrentIndex(w.language_combo.findData(language))
-    assert w.settings_save_button.isEnabled()
-    c.save_settings()
+    assert load_preferences(c.root)["language"] == language
     assert current_language() == language
     assert c._signature() == signature and c.pending_submission is snapshot
     assert not w.settings_save_button.isEnabled()
@@ -208,7 +207,6 @@ def test_language_only_save_preserves_manual_output_and_pending_snapshot(desktop
 
     language = "zh_CN" if current_language() == "en" else "en"
     w.language_combo.setCurrentIndex(w.language_combo.findData(language))
-    c.save_settings()
 
     assert current_language() == language
     assert w.output_dir_edit.text() == studio_output
@@ -230,13 +228,35 @@ def test_language_only_save_preserves_manual_output_and_pending_snapshot(desktop
 def test_save_failure_does_not_switch_language_or_mark_saved(desktop, monkeypatch):
     w, c, requests, starts, errors = desktop
     old = current_language()
-    w.language_combo.setCurrentIndex(w.language_combo.findData("zh_CN" if old == "en" else "en"))
 
     def denied(*_):
         raise OSError("test")
 
     monkeypatch.setattr(controller, "save_preferences", denied)
-    c.save_settings()
+    w.language_combo.setCurrentIndex(w.language_combo.findData("zh_CN" if old == "en" else "en"))
     assert current_language() == old
-    assert w.settings_save_button.isEnabled() and errors
+    assert w.language_combo.currentData() == c.preferences["language"] == old
+    assert load_preferences(c.root)["language"] == old
+    assert not w.settings_save_button.isEnabled() and errors
     assert not starts and not requests
+
+
+def test_language_is_saved_once_without_committing_path_edits(desktop, monkeypatch):
+    w, c, _, _, _ = desktop
+    writes = []
+
+    def capture(root, values):
+        writes.append(dict(values))
+        save_preferences(root, values)
+
+    monkeypatch.setattr(controller, "save_preferences", capture)
+    previous_path = c.preferences["out_dir"]
+    w.settings_output_dir_edit.setText(str(c.root / "pending"))
+    language = "zh_CN" if current_language() == "en" else "en"
+    w.language_combo.setCurrentIndex(w.language_combo.findData(language))
+    assert len(writes) == 1 and writes[0]["out_dir"] == previous_path
+    assert writes[0]["language"] == language and w.settings_save_button.isEnabled()
+    c.reset_settings()
+    assert len(writes) == 1
+    assert w.settings_output_dir_edit.text() == previous_path
+    assert current_language() == language and not w.settings_save_button.isEnabled()

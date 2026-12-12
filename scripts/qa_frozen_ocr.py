@@ -5,11 +5,12 @@ Pure Python replacement for the former scripts/qa_frozen_ocr.swift (and its
 embedded AppleScript / osascript calls). Uses PySide6 for synthetic fixture
 rendering and PyObjC (AppKit, Foundation, Quartz, ApplicationServices) for
 PID-scoped window discovery, live NSRunLoop-backed activation, native
-Accessibility (AXUIElement) interaction, and keyboard event dispatch without
-touching the system clipboard.
+Accessibility (AXUIElement) interaction, and keyboard events directed only to the QA
+process. The optional clipboard entry requires an empty general pasteboard in a dedicated
+QA GUI session.
 
 Usage:
-    python scripts/qa_frozen_ocr.py <development/Lextide.app> <new-run-dir> [--keep-open]
+    python scripts/qa_frozen_ocr.py <Lextide.app> <new-run-dir> [--entry file|clipboard]
 """
 
 from __future__ import annotations
@@ -37,6 +38,8 @@ LOCAL_RECOGNIZE_LABEL = "Recognize locally"
 
 # macOS virtual keycodes (Carbon / HIToolbox Events.h)
 KEYCODE_O = 31
+KEYCODE_N = 45
+KEYCODE_V = 9
 KEYCODE_G = 5
 KEYCODE_RETURN = 36
 
@@ -230,12 +233,12 @@ def ax_window(pid: int, title: str) -> Any:
 
     app = AS.AXUIElementCreateApplication(pid)
     windows = ax_attr(app, AS.kAXWindowsAttribute)
-    if not windows:
-        return None
-    for win in windows:
+    for win in windows or []:
         if ax_attr(win, AS.kAXTitleAttribute) == title:
             return win
-    return None
+    # The OpenPanel XPC service can expose its focused window without AXWindows.
+    win = ax_attr(app, AS.kAXFocusedWindowAttribute)
+    return win if win is not None and ax_attr(win, AS.kAXTitleAttribute) == title else None
 
 
 def window_present(pid: int, title: str) -> dict[str, Any] | None:
@@ -443,29 +446,10 @@ def _post_key_to_pid(pid: int, keycode: int, flags: int = 0) -> None:
         Quartz.CGEventPostToPid(pid, event)
 
 
-def _type_unicode_to_pid(pid: int, text: str) -> None:
-    """Type Unicode text directly to a verified PID via Quartz without touching clipboard."""
-    import Quartz
-
-    source = Quartz.CGEventSourceCreate(Quartz.kCGEventSourceStatePrivate)
-    for char in text:
-        for key_down in (True, False):
-            event = Quartz.CGEventCreateKeyboardEvent(source, 0, key_down)
-            require(
-                event is not None,
-                "Could not create Unicode keyboard event",
-                category="FILE_PANEL_BLOCKED",
-            )
-            Quartz.CGEventSetFlags(event, 0)
-            Quartz.CGEventKeyboardSetUnicodeString(event, len(char), char)
-            Quartz.CGEventPostToPid(pid, event)
-        time.sleep(0.01)
-
-
 def _list_xpc_panel_pids() -> set[int]:
     """List current macOS openAndSavePanelService XPC PIDs (read-only)."""
     completed = subprocess.run(
-        ["/bin/ps", "-axo", "pid=,command="],
+        ["/bin/ps", "-axo", "pid=,comm="],
         stdin=subprocess.DEVNULL,
         capture_output=True,
         text=True,
@@ -476,41 +460,105 @@ def _list_xpc_panel_pids() -> set[int]:
     if completed.returncode != 0:
         return pids
     for line in completed.stdout.splitlines():
-        if "openAndSavePanelService" in line:
-            parts = line.strip().split(None, 1)
-            if parts and parts[0].isdigit():
-                pids.add(int(parts[0]))
+        parts = line.strip().split(None, 1)
+        if len(parts) == 2 and Path(parts[1]).name in {
+            "com.apple.appkit.xpc.openAndSavePanelService",
+            "openAndSavePanelService",
+        }:
+            pids.add(int(parts[0]))
     return pids
 
 
-def _find_sheet_text_field(pid: int, panel_title: str) -> Any:
-    """Locate the Go-to-Folder text field in the native file panel via AXUIElement."""
+def _panel_roots(pid: int, title: str, xpc_panel_pid: int | None):
+    # A freshly observed helper PID alone does not establish which panel it owns.
+    # Only use the exact QA panel title, never a different app's frontmost sheet.
+    for owner in (pid, xpc_panel_pid):
+        if owner is not None:
+            panel = ax_window(owner, title)
+            if panel is not None:
+                yield panel
+
+
+def _find_sheet_text_field(pid: int, panel_title: str, xpc_panel_pid: int | None = None) -> Any:
+    """Find the path editor on the nested Go-to-Folder sheet, excluding panel search."""
     import ApplicationServices as AS
 
-    panel = ax_window(pid, panel_title)
-    if panel is None:
-        return None
-    sheets = ax_attr(panel, getattr(AS, "kAXSheetsAttribute", "AXSheets")) or []
-    for sheet in sheets:
-        field = ax_find_control(sheet, role=AS.kAXTextFieldRole)
-        if field is not None:
-            return field
-    sheet = ax_find_control(panel, role=AS.kAXSheetRole)
-    if sheet is not None:
-        return ax_find_control(sheet, role=AS.kAXTextFieldRole)
+    for panel in _panel_roots(pid, panel_title, xpc_panel_pid):
+        sheets = ax_attr(panel, "AXSheets") or []
+        if not sheets:
+            sheet = ax_find_control(panel, role=AS.kAXSheetRole)
+            sheets = [sheet] if sheet is not None and sheet != panel else []
+        for sheet in sheets:
+            for role in (AS.kAXTextFieldRole, AS.kAXComboBoxRole):
+                field = ax_find_control(sheet, role=role)
+                if field is not None and ax_attr(field, "AXSubrole") != "AXSearchField":
+                    err, writable = AS.AXUIElementIsAttributeSettable(
+                        field, AS.kAXValueAttribute, None
+                    )
+                    if err == AS.kAXErrorSuccess and writable:
+                        return field
     return None
+
+
+def _open_visible_fixture(pid: int, fixture: Path, xpc_panel_pid: int | None) -> bool:
+    """Select only the exact file URL in the launched QA panel's current directory."""
+    import ApplicationServices as AS
+
+    for panel in _panel_roots(pid, FILE_PANEL_TITLE, xpc_panel_pid):
+        queue = [panel]
+        for _ in range(2000):
+            if not queue:
+                break
+            element = queue.pop()
+            role = ax_attr(element, AS.kAXRoleAttribute)
+            if role in ("AXTextField", "AXStaticText", "AXRow", "AXCell"):
+                url = ax_attr(element, "AXURL")
+                if url is not None and url.isFileURL() and str(url.path()) == str(fixture):
+                    err, actions = AS.AXUIElementCopyActionNames(element, None)
+                    if err == AS.kAXErrorSuccess and "AXOpen" in (actions or []):
+                        _require_foreground_qa(pid, FILE_PANEL_TITLE)
+                        reply = AS.AXUIElementPerformAction(element, "AXOpen")
+                        record(
+                            {
+                                "event": "fixture_ax_open",
+                                "pid": pid,
+                                "xpc_panel_pid": xpc_panel_pid,
+                                "exact_url": True,
+                                "target_role": role,
+                                "ax_result": reply,
+                            }
+                        )
+                        # Some macOS XPC panels disappear before the action reply arrives.
+                        # The actual successor window verifies completion even in that case.
+                        try:
+                            wait_for(
+                                lambda: window_present(pid, OPTIONS_WINDOW_TITLE),
+                                seconds=8.0,
+                                message="The exact fixture did not open the local OCR options.",
+                                category="FILE_PANEL_BLOCKED",
+                                pump=True,
+                            )
+                        except QABlockedError:
+                            record(
+                                {
+                                    "event": "ocr_options_missing",
+                                    "pid": pid,
+                                    "active": is_qa_foreground(pid)["active"],
+                                    "host_panel_ax": ax_window(pid, FILE_PANEL_TITLE) is not None,
+                                    "xpc_panel_ax": xpc_panel_pid is not None
+                                    and ax_window(xpc_panel_pid, FILE_PANEL_TITLE) is not None,
+                                }
+                            )
+                            raise
+                        return True
+            queue.extend(ax_attr(element, AS.kAXChildrenAttribute) or [])
+    return False
 
 
 def drive_native_file_panel(
     pid: int, fixture_path: str, *, xpc_panel_pid: int | None = None
 ) -> str:
-    """Drive the macOS native Open panel in pure Python (no AppleScript/osascript).
-
-    On modern macOS, NSOpenPanel is hosted out-of-process by Apple's
-    openAndSavePanelService XPC helper. Targeting the newly spawned XPC PID
-    (when observed) opens the Go-to-Folder AXSheet directly without global HID
-    broadcasts, AppleScript, or clipboard writes.
-    """
+    """Set and confirm an exact generated path on a QA-owned native Open panel."""
     import ApplicationServices as AS
     import Quartz
 
@@ -520,70 +568,111 @@ def drive_native_file_panel(
         category="ACCESSIBILITY_PERMISSION_DENIED",
     )
     _require_foreground_qa(pid, FILE_PANEL_TITLE)
-
-    # Target the QA-owned OpenPanel XPC PID if observed, otherwise the QA app PID.
-    event_target_pid = xpc_panel_pid if xpc_panel_pid is not None else pid
-    _post_key_to_pid(
-        event_target_pid,
-        KEYCODE_G,
-        Quartz.kCGEventFlagMaskCommand | Quartz.kCGEventFlagMaskShift,
-    )
-
-    deadline = time.monotonic() + 5.0
-    text_field = None
-    while time.monotonic() < deadline:
-        text_field = _find_sheet_text_field(pid, FILE_PANEL_TITLE)
-        if text_field is not None:
-            break
-        pump_runloop(0.1)
-
-    resolved_fixture = str(Path(fixture_path).resolve())
-    path_entry_mode = "ax_set_value"
-    if text_field is not None and ax_set_attr(text_field, AS.kAXValueAttribute, resolved_fixture):
-        pump_runloop(0.5)
-        _require_foreground_qa(pid, FILE_PANEL_TITLE)
-        _post_key_to_pid(event_target_pid, KEYCODE_RETURN, 0)
-        pump_runloop(0.7)
-    else:
-        path_entry_mode = "quartz_unicode_fallback"
-        pump_runloop(0.5)
-        _require_foreground_qa(pid, FILE_PANEL_TITLE)
-        _type_unicode_to_pid(event_target_pid, resolved_fixture)
-        pump_runloop(0.5)
-        _require_foreground_qa(pid, FILE_PANEL_TITLE)
-        _post_key_to_pid(event_target_pid, KEYCODE_RETURN, 0)
-        pump_runloop(0.7)
-
-    # Confirm Open in the panel via AX Open/打开 button or Return to the XPC panel PID.
-    panel_after = ax_window(pid, FILE_PANEL_TITLE)
-    if panel_after is not None:
-        _require_foreground_qa(pid, FILE_PANEL_TITLE)
-        open_btn = None
-        for label in ("Open", "打开"):
-            open_btn = find_control(pid, FILE_PANEL_TITLE, AS.kAXButtonRole, label)
-            if open_btn is not None:
-                break
-        if open_btn is not None:
-            deadline_btn = time.monotonic() + 3.0
-            while time.monotonic() < deadline_btn and not bool(
-                ax_attr(open_btn, AS.kAXEnabledAttribute)
-            ):
-                pump_runloop(0.1)
-            if bool(ax_attr(open_btn, AS.kAXEnabledAttribute)):
-                AS.AXUIElementPerformAction(open_btn, AS.kAXPressAction)
-                pump_runloop(0.6)
-        if window_present(pid, FILE_PANEL_TITLE) is not None:
-            _require_foreground_qa(pid, FILE_PANEL_TITLE)
-            _post_key_to_pid(event_target_pid, KEYCODE_RETURN, 0)
-
-    wait_for(
-        lambda: window_present(pid, OPTIONS_WINDOW_TITLE),
-        seconds=8.0,
-        message="Native file panel or AX not accessible. Use the printed fixture manually.",
+    if _open_visible_fixture(pid, Path(fixture_path).resolve(), xpc_panel_pid):
+        return "ax_open_verified_file_url"
+    _post_key_to_pid(pid, KEYCODE_G, Quartz.kCGEventFlagMaskCommand | Quartz.kCGEventFlagMaskShift)
+    field = wait_for(
+        lambda: _find_sheet_text_field(pid, FILE_PANEL_TITLE, xpc_panel_pid),
+        seconds=5.0,
+        message="No writable path editor on the QA application's Go-to-Folder sheet.",
         category="FILE_PANEL_BLOCKED",
         pump=True,
     )
-    return path_entry_mode
+    resolved = str(Path(fixture_path).resolve())
+    _require_foreground_qa(pid, FILE_PANEL_TITLE)
+    require(
+        ax_set_attr(field, AS.kAXValueAttribute, resolved)
+        and ax_attr(field, AS.kAXValueAttribute) == resolved,
+        "The file panel did not accept the exact fixture path.",
+        category="FILE_PANEL_BLOCKED",
+    )
+    if AS.AXUIElementPerformAction(field, AS.kAXConfirmAction) != AS.kAXErrorSuccess:
+        _require_foreground_qa(pid, FILE_PANEL_TITLE)
+        _post_key_to_pid(pid, KEYCODE_RETURN)
+
+    def advance():
+        if window_present(pid, OPTIONS_WINDOW_TITLE) is not None:
+            return True
+        if _find_sheet_text_field(pid, FILE_PANEL_TITLE, xpc_panel_pid) is not None:
+            return None
+        _require_foreground_qa(pid)
+        for panel in _panel_roots(pid, FILE_PANEL_TITLE, xpc_panel_pid):
+            for name in ("Open", "打开"):
+                button = ax_find_control(panel, role=AS.kAXButtonRole, name=name)
+                if button is not None and ax_attr(button, AS.kAXEnabledAttribute):
+                    if AS.AXUIElementPerformAction(button, AS.kAXPressAction) == AS.kAXErrorSuccess:
+                        return True
+        return None
+
+    wait_for(
+        advance,
+        seconds=8.0,
+        message="Cannot confirm the synthetic file in the QA-owned panel.",
+        category="FILE_PANEL_BLOCKED",
+        pump=True,
+    )
+    return "ax_set_value_verified"
+
+
+def drive_clipboard_paste(pid: int, fixture: Path) -> str:
+    """Exercise Studio Cmd+V with local synthetic PNG bytes, protecting the user's clipboard."""
+    import AppKit
+    import ApplicationServices as AS
+    import Foundation
+    import Quartz
+
+    board = AppKit.NSPasteboard.generalPasteboard()
+    initial = board.changeCount()
+    require(
+        board.types() == [],
+        "General clipboard is occupied. Run the clipboard test in an empty QA login session.",
+        category="CLIPBOARD_OCCUPIED",
+    )
+    _require_foreground_qa(pid, MAIN_WINDOW_TITLE)
+    _post_key_to_pid(pid, KEYCODE_N, Quartz.kCGEventFlagMaskCommand)
+    wait_for(
+        lambda: find_control(pid, MAIN_WINDOW_TITLE, AS.kAXButtonRole, "Paste"),
+        seconds=6.0,
+        message="The launched QA window did not enter Studio.",
+        category="CLIPBOARD_ENTRY_BLOCKED",
+        pump=True,
+    )
+
+    # Avoid Universal Clipboard synchronization. Never read or serialize an existing payload.
+    data = Foundation.NSData.dataWithContentsOfFile_(str(fixture))
+    require(data is not None, "Missing synthetic PNG.", category="FIXTURE_RENDER_FAILED")
+    _require_foreground_qa(pid, MAIN_WINDOW_TITLE)
+    require(
+        board.changeCount() == initial and board.types() == [],
+        "Clipboard changed before the fixture could be staged.",
+        category="CLIPBOARD_OCCUPIED",
+    )
+    owned = board.prepareForNewContentsWithOptions_(AppKit.NSPasteboardContentsCurrentHostOnly)
+    try:
+        require(
+            board.changeCount() == owned
+            and board.setData_forType_(data, AppKit.NSPasteboardTypePNG),
+            "Could not stage the QA fixture on the local clipboard.",
+            category="CLIPBOARD_ENTRY_BLOCKED",
+        )
+        _require_foreground_qa(pid, MAIN_WINDOW_TITLE)
+        require(
+            board.changeCount() == owned,
+            "Clipboard ownership changed before paste.",
+            category="CLIPBOARD_ENTRY_BLOCKED",
+        )
+        _post_key_to_pid(pid, KEYCODE_V, Quartz.kCGEventFlagMaskCommand)
+        wait_for(
+            lambda: window_present(pid, OPTIONS_WINDOW_TITLE),
+            seconds=8.0,
+            message="Studio Cmd+V did not open the image OCR options.",
+            category="CLIPBOARD_ENTRY_BLOCKED",
+            pump=True,
+        )
+    finally:
+        if board.changeCount() == owned:
+            board.clearContents()
+    return "studio_cmd_v"
 
 
 def verify_unchecked_review_gate(pid: int) -> dict[str, Any]:
@@ -611,6 +700,11 @@ def verify_unchecked_review_gate(pid: int) -> dict[str, Any]:
     text_area = find_control(pid, REVIEW_WINDOW_TITLE, getattr(AS, "kAXTextAreaRole", "AXTextArea"))
     preview_text = str(ax_attr(text_area, AS.kAXValueAttribute) or "").strip() if text_area else ""
     hide_img_btn = find_control(pid, REVIEW_WINDOW_TITLE, AS.kAXButtonRole, "Hide image")
+    require(
+        FIXTURE_TEXT in preview_text and hide_img_btn is not None,
+        "The reviewed text or original image pane did not match the synthetic fixture.",
+        category="REVIEW_GATE_VIOLATION",
+    )
     return {
         "gate": "UNCHECKED",
         "use_checked_text": "DISABLED",
@@ -631,7 +725,7 @@ def terminate_qa_instance(process: subprocess.Popen[Any] | None) -> None:
         process.wait(timeout=5.0)
 
 
-def run_qa(bundle_arg: Path, run_arg: Path, *, keep_open: bool = False) -> int:
+def run_qa(bundle_arg: Path, run_arg: Path, *, keep_open: bool = False, entry: str = "file") -> int:
     import ApplicationServices as AS
     import Quartz
 
@@ -648,8 +742,11 @@ def run_qa(bundle_arg: Path, run_arg: Path, *, keep_open: bool = False) -> int:
 
     bundle, run_dir, info_plist = validate_bundle_and_run_dir(bundle_arg, run_arg)
     try:
+        # macOS /tmp is an alias. Model storage rejects symlink ancestors.
+        # Resolve only the parent so mkdir still rejects an occupied or linked leaf.
+        run_dir = run_dir.parent.resolve(strict=True) / run_dir.name
         os.mkdir(run_dir, 0o700)
-    except OSError as exc:
+    except (OSError, RuntimeError) as exc:
         raise QABlockedError(
             "Run directory must be new and its parent must exist",
             category="INVALID_BUNDLE_OR_RUN_DIR",
@@ -681,6 +778,7 @@ def run_qa(bundle_arg: Path, run_arg: Path, *, keep_open: bool = False) -> int:
         ) as log_stream:
             process = subprocess.Popen(
                 [str(binary), "--data-dir", str(data_dir)],
+                cwd=run_dir,
                 env=env,
                 stdin=subprocess.DEVNULL,
                 stdout=log_stream,
@@ -715,29 +813,32 @@ def run_qa(bundle_arg: Path, run_arg: Path, *, keep_open: bool = False) -> int:
         activation = activate_qa_instance(pid, binary, MAIN_WINDOW_TITLE)
         record({"event": "activation", "pid": pid, **activation})
 
-        # Snapshot existing XPC OpenPanel helpers so we can address only the newly spawned one.
-        before_xpc = _list_xpc_panel_pids()
-        _post_key_to_pid(pid, KEYCODE_O, Quartz.kCGEventFlagMaskCommand)
-        panel_info = wait_for(
-            lambda: window_present(pid, FILE_PANEL_TITLE),
-            seconds=25.0,
-            message="QA-owned file panel was not presented",
-            category="FILE_PANEL_BLOCKED",
-            pump=True,
-        )
-        pump_runloop(0.3)
-        new_xpc = sorted(_list_xpc_panel_pids() - before_xpc)
-        xpc_panel_pid = new_xpc[0] if len(new_xpc) == 1 else None
-        record(
-            {
-                "pid": pid,
-                "file_panel_window_id": panel_info["cg_window_id"],
-                "file_panel_ax_found": panel_info["ax_found"],
-                "xpc_panel_pid": xpc_panel_pid,
-            }
-        )
+        if entry == "clipboard":
+            entry_mode = drive_clipboard_paste(pid, fixture)
+        else:
+            # Snapshot existing XPC OpenPanel helpers so we can address only the newly spawned one.
+            before_xpc = _list_xpc_panel_pids()
+            _post_key_to_pid(pid, KEYCODE_O, Quartz.kCGEventFlagMaskCommand)
+            panel_info = wait_for(
+                lambda: window_present(pid, FILE_PANEL_TITLE),
+                seconds=25.0,
+                message="QA-owned file panel was not presented",
+                category="FILE_PANEL_BLOCKED",
+                pump=True,
+            )
+            pump_runloop(0.3)
+            new_xpc = sorted(_list_xpc_panel_pids() - before_xpc)
+            xpc_panel_pid = new_xpc[0] if len(new_xpc) == 1 else None
+            record(
+                {
+                    "pid": pid,
+                    "file_panel_window_id": panel_info["cg_window_id"],
+                    "file_panel_ax_found": panel_info["ax_found"],
+                    "xpc_panel_pid": xpc_panel_pid,
+                }
+            )
 
-        entry_mode = drive_native_file_panel(pid, str(fixture), xpc_panel_pid=xpc_panel_pid)
+            entry_mode = drive_native_file_panel(pid, str(fixture), xpc_panel_pid=xpc_panel_pid)
         options_info = wait_for(
             lambda: window_present(pid, OPTIONS_WINDOW_TITLE),
             seconds=8.0,
@@ -750,6 +851,7 @@ def run_qa(bundle_arg: Path, run_arg: Path, *, keep_open: bool = False) -> int:
                 "pid": pid,
                 "options_window_id": options_info["cg_window_id"],
                 "options_ax_found": options_info["ax_found"],
+                "entry": entry,
                 "panel_entry_mode": entry_mode,
             }
         )
@@ -776,7 +878,11 @@ def run_qa(bundle_arg: Path, run_arg: Path, *, keep_open: bool = False) -> int:
             category="PARTIAL_REVIEW_NOT_OBSERVED",
             pump=True,
         )
+        gate_result = verify_unchecked_review_gate(pid)
         review_id = review_info["cg_window_id"]
+        if review_id is None and perms["screen_recording_granted"] is not False:
+            # AX can precede WindowServer. Recheck the same PID/title after reading the gate.
+            review_id = window_id(pid, REVIEW_WINDOW_TITLE)
         record(
             {
                 "pid": pid,
@@ -809,11 +915,12 @@ def run_qa(bundle_arg: Path, run_arg: Path, *, keep_open: bool = False) -> int:
                     "window_screenshot_exit": None,
                     "reason": (
                         "Screen Recording permission unavailable; GUI AX verification continues."
+                        if perms["screen_recording_granted"] is False
+                        else "No review window ID at capture time. GUI AX verification continues."
                     ),
                 }
             )
 
-        gate_result = verify_unchecked_review_gate(pid)
         record({"input": "SYNTHETIC_LOCAL_ONLY", **gate_result})
         return 0
     finally:
@@ -830,9 +937,10 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Leave the QA-owned Lextide instance open at the unchecked review gate",
     )
+    parser.add_argument("--entry", choices=["file", "clipboard"], default="file")
     args = parser.parse_args(argv)
     try:
-        return run_qa(args.bundle, args.run_dir, keep_open=args.keep_open)
+        return run_qa(args.bundle, args.run_dir, keep_open=args.keep_open, entry=args.entry)
     except QABlockedError as exc:
         sys.stderr.write(f"BLOCKED [{exc.category}]: {exc}\n")
         return 1

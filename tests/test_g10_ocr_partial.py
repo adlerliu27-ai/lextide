@@ -171,3 +171,74 @@ def test_failed_tesseract_with_nonempty_stdout_cannot_supply_partial(captured_im
     with pytest.raises(StudioError) as caught:
         asyncio.run(ocr.recognize(path, provider="tesseract", language="mixed", allow_partial=True))
     assert caught.value.code == "OCR_FAILED"
+
+
+@pytest.mark.parametrize("effective", [["zh-Hans", "en-US"], ["en-US"]])
+@pytest.mark.parametrize("allow_partial", [True, False])
+def test_mixed_vision_uses_one_call_and_reviews_capability_fallback(
+    captured_image, monkeypatch, effective, allow_partial
+):
+    path, _ = captured_image
+    requested = ["zh-Hans", "en-US"]
+    calls = []
+    monkeypatch.setattr(ocr, "_tool", lambda _provider: "/fake/vision")
+
+    async def run(args, timeout, limit):
+        calls.append(args)
+        assert args[-1] == "zh-Hans,en-US"
+        assert timeout == 8 and limit == 4 * ocr.MAX_DOCUMENT_BYTES
+        return 0, json.dumps(
+            {
+                "ok": True,
+                "provider": "apple-vision",
+                "requested_languages": requested,
+                "effective_languages": effective,
+                "text": "Rare 𠀀",
+            }
+        )
+
+    monkeypatch.setattr(ocr, "_run", run)
+    recognize = ocr.recognize(
+        path, provider="apple-vision", language="mixed", allow_partial=allow_partial
+    )
+    if not allow_partial and effective != requested:
+        with pytest.raises(StudioError) as exc:
+            asyncio.run(recognize)
+        assert exc.value.code == "OCR_LANGUAGE_MISMATCH"
+    else:
+        result = asyncio.run(recognize)
+        assert result.get("review_required", False) == (effective != requested)
+        assert result["ocr"]["requested_languages"] == requested
+        assert result["ocr"]["effective_languages"] == effective
+        assert ocr.checked_metadata(result["ocr"]) == result["ocr"]
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize(
+    ("worker_error", "public_error"),
+    [
+        ("EMPTY_RESULT", "OCR_EMPTY"),
+        ("LANGUAGE_MISMATCH", "OCR_LANGUAGE_MISMATCH"),
+        ("UNSUPPORTED_LANGUAGE", "OCR_LANGUAGE_UNAVAILABLE"),
+        ("OUTPUT_LIMIT", "OCR_OUTPUT_LIMIT"),
+        ("PROVIDER_UNAVAILABLE", "OCR_UNAVAILABLE"),
+        ("INVALID_IMAGE", "OCR_INVALID_IMAGE"),
+        ("RECOGNITION_FAILED", "OCR_FAILED"),
+    ],
+)
+def test_vision_recognition_error_keeps_public_contract(
+    captured_image, monkeypatch, worker_error, public_error
+):
+    path, _ = captured_image
+    monkeypatch.setattr(ocr, "_tool", lambda _provider: "/fake/vision")
+
+    async def run(args, timeout, limit):
+        assert args[-1] == "zh-Hans,en-US"
+        return 1, json.dumps({"ok": False, "error_code": worker_error})
+
+    monkeypatch.setattr(ocr, "_run", run)
+    with pytest.raises(StudioError) as exc:
+        asyncio.run(
+            ocr.recognize(path, provider="apple-vision", language="mixed", allow_partial=True)
+        )
+    assert exc.value.code == public_error

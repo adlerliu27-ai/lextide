@@ -4,7 +4,7 @@
   "files": [
     {
       "file": "cpython-3.14.6/LICENSE.txt",
-      "source_path": "/Library/Frameworks/Python.framework/Versions/3.14/lib/python3.14/LICENSE.txt",
+      "source_path": "CPython-3.14-prefix/lib/python3.14/LICENSE.txt",
       "reference_url": "https://docs.python.org/3.14/license.html",
       "scope": "Installed CPython 3.14.6 license; unmodified",
       "retrieved_at": "2026-10-18T07:22:59.206206+00:00",
@@ -13,7 +13,7 @@
     },
     {
       "file": "cpython-3.14.6/incorporated-software-license.rst.txt",
-      "source_path": "/Library/Frameworks/Python.framework/Versions/3.14/Resources/English.lproj/Documentation/_sources/license.rst.txt",
+      "source_path": "CPython-3.14-prefix/Resources/English.lproj/Documentation/_sources/license.rst.txt",
       "reference_url": "https://docs.python.org/3.14/license.html",
       "scope": "Installed CPython 3.14.6 documentation including incorporated-software notices; documentation itself states list is incomplete",
       "retrieved_at": "2026-10-18T07:22:59.207084+00:00",
@@ -22,7 +22,7 @@
     },
     {
       "file": "cpython-3.14.6/license.html",
-      "source_path": "/Library/Frameworks/Python.framework/Versions/3.14/Resources/English.lproj/Documentation/license.html",
+      "source_path": "CPython-3.14-prefix/Resources/English.lproj/Documentation/license.html",
       "reference_url": "https://docs.python.org/3.14/license.html",
       "scope": "Installed CPython 3.14.6 rendered notice reference; no stylesheet/assets copied",
       "retrieved_at": "2026-10-18T07:22:59.208240+00:00",

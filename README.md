@@ -4,9 +4,9 @@
 
 Choose **Microsoft Edge TTS (online)** to send the reviewed text with your approval for that run, or **Kokoro (offline)** to generate speech on your Mac after installing its runtime and model. The interface is available in English and 简体中文. You can also import your own Chinese subtitles and read both languages together.
 
-[Run from source](#run-from-source-on-macos) · [Explore the repository](#repository-guide) · [Python learning guide (中文)](docs/LEARNING_GUIDE.md)
+[Run from source](#run-from-source-on-macos) · [Explore the repository](#repository-guide) · [中文教程](docs/LEARNING_GUIDE_ZH.md) · [English tutorial](docs/LEARNING_GUIDE_EN.md)
 
-**Which version am I looking at?** [v0.10.0](https://github.com/adlerliu27-ai/lextide/releases/tag/v0.10.0) is the latest tagged source release. The screenshots and instructions below describe `main`, which also includes the updated interface, side-by-side OCR review and Python-based macOS utilities (G10.2.3). GitHub distributes source code only.
+**0.11.0 release candidate** · [What's changed](docs/release/RELEASE_NOTES_0_11_0.md) · [v0.10.0](https://github.com/adlerliu27-ai/lextide/releases/tag/v0.10.0) remains the latest tagged source release. This candidate is for local testing. No prebuilt app is distributed.
 
 ## Repository guide
 
@@ -75,7 +75,7 @@ In Settings, select the actual FFmpeg and ffprobe executables if discovery canno
 
 ### Language, text size and preparation
 
-1. **Settings → Language / 语言 → English or 简体中文 → Save Settings.** The language changes immediately after saving. A language-only save keeps the current editor, selection, engine settings, task and player instances. Existing settings default to English.
+1. **Settings → Language / 语言 → English or 简体中文.** Your selection takes effect immediately and is saved automatically. Use **Save Settings** for changes to tool paths.
 2. **Listen → Text size** is a non-editable dropdown, default 18 px. Selection applies immediately and is saved automatically; it only changes the display.
 3. **Studio → Text Processing:** select **English Only / 仅英文** to preview the English extracted from the source. You can generate directly from that preview or apply it to the reading draft. Reapplying over manual edits asks for confirmation; the original remains available.
 4. Check the visible **Reading text / 朗读文本**, voice and rate, then click **Generate Audio**. A ready Kokoro run starts locally. For Edge, review the exact text and settings in the online confirmation dialog and approve that run. If normalization changes the draft, review the updated text and click Generate again.
@@ -90,7 +90,7 @@ Check the extracted original and edit the reading draft before generation. Engli
 
 The tested layout is clear horizontal single-column print. Mixed-language text can lose or misread a line, especially in columns or rotated images. The language check detects a completely missing expected script. Review each line against the image. [Chinese OCR baseline](docs/g10/OCR_BASELINE.md)
 
-Apple Vision is an optional local provider. On `main`, the development bundle calls Vision through a Python worker. On the test Mac, accurate recognition exceeded the eight-second limit. Choose Tesseract explicitly if that happens. [Vision setup](docs/g10/VISION_HELPER.md)
+Apple Vision is an optional local provider on macOS. Its Python worker checks supported languages during recognition. If a mixed request can only run in English, review the partial result or retry with a provider that supports both languages. A Chinese-only request cannot silently switch to English.
 
 ### Existing Chinese subtitles
 
@@ -155,8 +155,8 @@ Use Ctrl-C for safe pause; `tasks cancel` persists a cancellation request. Resum
 
 ```bash
 uv sync --frozen --extra desktop --group dev --group bundle
-.venv/bin/python scripts/build_macos.py --output "$PWD/.artifacts/build-0.10.0"
-open "$PWD/.artifacts/build-0.10.0/dist/Lextide.app"
+.venv/bin/python scripts/build_macos.py --output "$PWD/.artifacts/build-0.11.0"
+open "$PWD/.artifacts/build-0.11.0/dist/Lextide.app"
 ```
 
 The output directory must be new. The builder records the commit, source hashes, bundle inventory and ZIP SHA-256. Python, Qt, icons and translation resources are bundled; **FFmpeg command-line tools and Kokoro runtime/models remain external**. No data belongs inside `.app/Contents`.
@@ -174,19 +174,13 @@ Lextide uses Python for its project-authored programming code, PySide6 for its i
 - Building the macOS bundle no longer compiles any project-specific Swift helper.
 - **Tesseract remains the default local OCR engine.** Apple Vision is an optional engine.
 
-**First-time PyObjC initialisation.** In a brand-new Python virtual environment the very first import of the native
-Vision bindings can take several seconds (measured 9–14 s on the development machine) because macOS scans the new
-native libraries. Lextide's language query budget is 3 s and the recognition budget is 8 s, so run a one-off warm-up
-before using Apple Vision from source:
+**First launch from source.** Loading the macOS Vision bindings in a new virtual environment can exceed the normal worker budget. After installing the desktop dependencies, you can check local language support once before opening the app.
 
 ```bash
-uv sync --locked --extra desktop --group dev --group bundle --python 3.14
-uv run python -m lextide.desktop.vision_ocr_worker --languages
+.venv/bin/python -m lextide.desktop.vision_ocr_worker --languages
 ```
 
-The second call should drop to roughly 150–200 ms. The frozen `.app` is not affected by this and answers in well under
-half a second. First-time Apple Vision recognition can still be affected by ordinary macOS cold-start behaviour; timings
-are not guaranteed to be identical on every machine.
+This checks the source environment. The frozen app uses its own Python runtime. Startup time depends on the machine.
 
 ## Tests and learning
 

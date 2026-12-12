@@ -3,19 +3,19 @@
 Runs in a dedicated subprocess so the Python parent can enforce the 8-second
 recognition deadline, cancellation, output budgets, and process reaping without
 blocking the Qt GUI main thread. Performs at most one accurate recognition
-request and never falls back to another language or OCR engine.
+request. Mixed recognition can use English alone when Chinese is unavailable.
 """
 
 from __future__ import annotations
 
 import json
 import os
-import re
 import stat
 import sys
 import time
-import unicodedata
 from typing import Any
+
+from ..reading import contains_chinese
 
 MAX_IMAGE_BYTES = 32 * 1024 * 1024
 MAX_IMAGE_PIXELS = 24_000_000
@@ -23,18 +23,6 @@ MAX_OBSERVATIONS = 8192
 MAX_OUTPUT_BYTES = 1_048_576
 ALLOWED_IMAGE_TYPES = frozenset({"public.png", "public.jpeg"})
 ALLOWED_LANGUAGES = frozenset({"en-US", "zh-Hans"})
-
-# Covers CJK Unified Ideographs (BMP + Ext A + Compatibility + Ext B..G).
-_HAN_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\U00020000-\U000323af]")
-
-
-def _has_han_character(text: str) -> bool:
-    if _HAN_RE.search(text):
-        return True
-    for char in text:
-        if ord(char) >= 0x2E80 and unicodedata.name(char, "").startswith("CJK "):
-            return True
-    return False
 
 
 def _emit(payload: dict[str, Any], *, revision: int, started: float, status: int) -> int:
@@ -155,7 +143,10 @@ def _run_vision(argv: list[str], started: float) -> int:
             return _fail("INVALID_ARGUMENTS", revision=revision, started=started)
 
         image_path, raw_languages = argv
-        languages = raw_languages.split(",")
+        requested = raw_languages.split(",")
+        languages = requested
+        if requested == ["zh-Hans", "en-US"] and "zh-Hans" not in supported:
+            languages = ["en-US"]
         supported_set = set(supported)
         if (
             not languages
@@ -227,7 +218,7 @@ def _run_vision(argv: list[str], started: float) -> int:
         text = "\n".join(strings)
         # A Han character is necessary for our explicit Chinese profile, never proof
         # of full language or semantic coverage. English-only inputs use en-US.
-        if "zh-Hans" in languages and not _has_han_character(text):
+        if "zh-Hans" in languages and not contains_chinese(text):
             return _fail("LANGUAGE_MISMATCH", revision=revision, started=started)
 
         effective_languages = [str(lang) for lang in (request.recognitionLanguages() or [])]
@@ -236,7 +227,7 @@ def _run_vision(argv: list[str], started: float) -> int:
                 "ok": True,
                 "text": text,
                 "lines": rows,
-                "requested_languages": languages,
+                "requested_languages": requested,
                 "effective_languages": effective_languages,
                 "confidence": confidence_sum / float(len(rows)),
             },

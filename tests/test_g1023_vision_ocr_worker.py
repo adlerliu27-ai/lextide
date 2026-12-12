@@ -60,8 +60,22 @@ def _run_worker(*args: str, timeout: float = 10.0) -> tuple[int, dict]:
     return completed.returncode, payload
 
 
+@pytest.fixture(scope="module")
+def vision_worker_ready():
+    # Loading the native bridges in a new venv can take 25 s. Bound only that
+    # setup step. The readiness probe and all measured workers still get 10 s.
+    subprocess.run(
+        [sys.executable, "-c", "import objc, Vision"],
+        stdin=subprocess.DEVNULL,
+        check=True,
+        timeout=45,
+    )
+    status, payload = _run_worker("--languages")
+    assert status == 0 and payload["ok"] is True
+
+
 @pytest.mark.skipif(sys.platform != "darwin", reason="Apple Vision is macOS-only")
-def test_real_vision_languages_query_contract():
+def test_real_vision_languages_query_contract(vision_worker_ready):
     status, payload = _run_worker("--languages")
     assert status == 0
     assert payload["ok"] is True
@@ -76,7 +90,7 @@ def test_real_vision_languages_query_contract():
 
 
 @pytest.mark.skipif(sys.platform != "darwin", reason="Apple Vision is macOS-only")
-def test_worker_rejects_bad_arguments_and_unsupported_languages(tmp_path):
+def test_worker_rejects_bad_arguments_and_unsupported_languages(tmp_path, vision_worker_ready):
     img = _make_real_png(tmp_path / "sample.png")
     status, payload = _run_worker("--only-one")
     assert status == 1 and payload["ok"] is False and payload["error_code"] == "INVALID_ARGUMENTS"
@@ -92,7 +106,7 @@ def test_worker_rejects_bad_arguments_and_unsupported_languages(tmp_path):
 
 
 @pytest.mark.skipif(sys.platform != "darwin", reason="Apple Vision is macOS-only")
-def test_worker_image_input_security_boundaries(tmp_path):
+def test_worker_image_input_security_boundaries(tmp_path, vision_worker_ready):
     real_img = _make_real_png(tmp_path / "real.png")
     before = real_img.read_bytes()
 
@@ -196,7 +210,12 @@ def test_deterministic_sorting_limits_and_language_mismatch(monkeypatch, capsys)
         def topCandidates_(self, _n):
             return [self._cand]
 
-    state = {"results": [], "perform_ok": True, "orientations": []}
+    state = {
+        "results": [],
+        "perform_ok": True,
+        "orientations": [],
+        "supported": ["en-US", "zh-Hans"],
+    }
 
     class FakeRequest:
         def __init__(self):
@@ -219,7 +238,7 @@ def test_deterministic_sorting_limits_and_language_mismatch(monkeypatch, capsys)
             return 3
 
         def supportedRecognitionLanguagesAndReturnError_(self, _err):
-            return (["en-US", "zh-Hans"], None)
+            return (state["supported"], None)
 
         def setRecognitionLanguages_(self, langs):
             self._langs = list(langs)
@@ -276,11 +295,26 @@ def test_deterministic_sorting_limits_and_language_mismatch(monkeypatch, capsys)
     out = json.loads(capsys.readouterr().out)
     assert rc == 1 and out["error_code"] == "LANGUAGE_MISMATCH"
 
-    # 3. Chinese with Han characters succeeds
-    state["results"] = [FakeObs("学习英语", 0.95, 0.1, 0.5, 0.4, 0.1)]
-    rc = vision_ocr_worker.main(["/fake.png", "zh-Hans"])
+    # A system without Chinese can serve mixed requests with one English request.
+    state["supported"] = ["en-US"]
+    rc = vision_ocr_worker.main(["/fake.png", "zh-Hans,en-US"])
     out = json.loads(capsys.readouterr().out)
-    assert rc == 0 and out["text"] == "学习英语"
+    assert rc == 0 and out["text"] == "Top left\nTop right\nBottom line"
+    assert out["requested_languages"] == ["zh-Hans", "en-US"]
+    assert out["effective_languages"] == ["en-US"]
+    rc = vision_ocr_worker.main(["/fake.png", "zh-Hans"])
+    assert rc == 1 and json.loads(capsys.readouterr().out)["error_code"] == "UNSUPPORTED_LANGUAGE"
+    state["supported"] = []
+    rc = vision_ocr_worker.main(["/fake.png", "zh-Hans,en-US"])
+    assert rc == 1 and json.loads(capsys.readouterr().out)["error_code"] == "UNSUPPORTED_LANGUAGE"
+    state["supported"] = ["en-US", "zh-Hans"]
+
+    # 3. Chinese with Han characters succeeds
+    for text in ("学习英语", "𠀀", "〇"):
+        state["results"] = [FakeObs(text, 0.95, 0.1, 0.5, 0.4, 0.1)]
+        rc = vision_ocr_worker.main(["/fake.png", "zh-Hans"])
+        out = json.loads(capsys.readouterr().out)
+        assert rc == 0 and out["text"] == text
 
     # 4. Empty result
     state["results"] = []

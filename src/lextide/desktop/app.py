@@ -5,6 +5,8 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+from .. import __version__
+
 
 def launch(*, data_dir: Path | None = None) -> int:
     try:
@@ -23,6 +25,7 @@ def launch(*, data_dir: Path | None = None) -> int:
         return 2
     app = QApplication.instance() or QApplication([sys.argv[0]])
     app.setApplicationName("Lextide")
+    app.setApplicationVersion(__version__)
     app.setOrganizationName("Lextide")
     root = data_dir or default_data_dir()
     configure_language(load_preferences(root)["language"])

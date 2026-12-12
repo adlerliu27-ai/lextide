@@ -25,7 +25,7 @@ from ..voices import AMERICAN_VOICES
 from .bilingual_ui import BilingualController
 from .clipboard import ImageStager, StudioPasteKeys, read_mime
 from .engine_policy import resolve_engine
-from .i18n import current_language, join_translated, tr
+from .i18n import join_translated, tr
 from .localized import QCheckBox, QDialog, QLabel, QPlainTextEdit, bind_text
 from .messages import cleaning_reason, localize_error, localize_note
 from .ocr_preview import ReviewImage
@@ -197,8 +197,7 @@ class Controller(QObject):
         w.settings_output_dir_button.clicked.connect(lambda: self.choose_output(settings=True))
         w.settings_reset_button.clicked.connect(self.reset_settings)
         w.settings_save_button.clicked.connect(self.save_settings)
-        for control in (w.language_combo,):
-            control.currentIndexChanged.connect(self._settings_dirty)
+        w.language_combo.currentIndexChanged.connect(self._save_language)
         for key in ("settings_output_dir", "model_dir", "offline_python", "ffmpeg", "ffprobe"):
             getattr(w, f"{key}_edit").textChanged.connect(self._settings_dirty)
         w.font_combo.currentIndexChanged.connect(self._save_font_size)
@@ -1721,7 +1720,6 @@ class Controller(QObject):
     def _settings_values(self):
         return {
             "out_dir": self.w.settings_output_dir_edit.text().strip(),
-            "language": self.w.language_combo.currentData(),
             **{
                 key: getattr(self.w, f"{key}_edit").text().strip()
                 for key in ("model_dir", "offline_python", "ffmpeg", "ffprobe")
@@ -1743,7 +1741,6 @@ class Controller(QObject):
         saved = self.settings_saved_snapshot
         if saved is None:
             return
-        self.w.language_combo.setCurrentIndex(self.w.language_combo.findData(saved["language"]))
         self.w.settings_output_dir_edit.setText(saved["out_dir"])
         for key in ("model_dir", "offline_python", "ffmpeg", "ffprobe"):
             getattr(self.w, f"{key}_edit").setText(saved[key])
@@ -1779,8 +1776,6 @@ class Controller(QObject):
         self.settings_saved_snapshot = values.copy()
         if previous.get("out_dir") != out:
             self.w.output_dir_edit.setText(out)
-        if values["language"] != current_language():
-            self.refresh_localized_text(values["language"])
         self._settings_dirty()
         self.w.settings_save_status.setText(tr("Settings saved"))
         self.w.status_label.clear()
@@ -1804,6 +1799,22 @@ class Controller(QObject):
         self.bilingual._display()
         self.w._update_character_count()
         self._gate()
+
+    def _save_language(self):
+        combo = self.w.language_combo
+        language = combo.currentData()
+        previous = self.preferences["language"]
+        if language == previous:
+            return
+        self.preferences["language"] = language
+        if not self._save_preferences():
+            self.preferences["language"] = previous
+            with QSignalBlocker(combo):
+                combo.setCurrentIndex(combo.findData(previous))
+            self.w.settings_save_status.setText(tr("Save failed"))
+            return
+        self.refresh_localized_text(language)
+        self._settings_dirty()
 
     def _save_theme(self):
         self.preferences["theme"] = self.w.theme_combo.currentData()

@@ -211,7 +211,7 @@ def test_focus_only_changes_layout_preserving_media_and_translation_state(
         assert not w.listen_subtitle.isVisible()
         assert not w.listen_aside.isVisible()
         assert not w.subtitle_import_button.isVisible()
-        assert w.subtitle_status_label.isVisible()
+        assert w.subtitle_status_label.isHidden()
         assert w.transcript_stack.width() * w.transcript_stack.height() > normal_area
         for widget in (w.play_button, w.seek_slider, w.font_combo, w.subtitle_mode_combo):
             assert widget.isVisible()
@@ -223,6 +223,7 @@ def test_focus_only_changes_layout_preserving_media_and_translation_state(
 
     assert w.sidebar.isVisible()
     assert w.listen_subtitle.isVisible()
+    assert w.subtitle_status_label.isVisible()
     assert w.listen_aside.isVisible() == details_open
     assert w.session_details_toggle.isChecked() == details_open
     assert c.player.media.source() == source

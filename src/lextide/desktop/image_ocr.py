@@ -14,6 +14,7 @@ from pathlib import Path
 
 from ..errors import StudioError
 from ..longform.document import MAX_DOCUMENT_BYTES
+from ..reading import contains_chinese
 from ..runtime import external_runtime_environment, vision_ocr_command
 from .importing import DocumentImportError, _read_source
 
@@ -47,6 +48,12 @@ def _languages(provider: str, language: str) -> list[str]:
     return {"en": ["en-US"], "zh": ["zh-Hans"], "mixed": ["zh-Hans", "en-US"]}[language]
 
 
+def _valid_effective_languages(provider: str, language: str, effective: object) -> bool:
+    return effective == _languages(provider, language) or (
+        provider == "apple-vision" and language == "mixed" and effective == ["en-US"]
+    )
+
+
 def checked_metadata(value: dict) -> dict:
     """Bound the local provenance saved beside a task, separately from its audio settings."""
     if not isinstance(value, dict):
@@ -58,7 +65,7 @@ def checked_metadata(value: dict) -> dict:
     duration, confidence = value.get("duration_ms"), value.get("confidence")
     if (
         value.get("requested_languages") != langs
-        or value.get("effective_languages") != langs
+        or not _valid_effective_languages(provider, language, value.get("effective_languages"))
         or type(duration) is not int
         or not 0 <= duration <= 2**31
         or (
@@ -71,7 +78,7 @@ def checked_metadata(value: dict) -> dict:
         "provider": provider,
         "language": language,
         "requested_languages": langs,
-        "effective_languages": langs,
+        "effective_languages": value["effective_languages"],
         "duration_ms": duration,
         "confidence": confidence,
     }
@@ -208,19 +215,10 @@ async def _tesseract(path: Path, language: str) -> tuple[str, list[str], None]:
 
 
 async def _vision(path: Path, language: str) -> tuple[str, list[str], float | None]:
-    lang_cmd = _vision_command("--languages")
     langs = _languages("apple-vision", language)
-    status, raw = await _run(lang_cmd, 3, 65536)
+    ocr_cmd = _vision_command(str(path), ",".join(langs))
+    status, raw = await _run(ocr_cmd, 8, 4 * MAX_DOCUMENT_BYTES)
     try:
-        inventory = json.loads(raw)
-        if status or inventory.get("ok") is False:
-            if inventory.get("error_code") == "PROVIDER_UNAVAILABLE":
-                raise _error("OCR_UNAVAILABLE")
-            raise _error("OCR_LANGUAGE_UNAVAILABLE")
-        if not set(langs).issubset(inventory["supported_languages"]):
-            raise _error("OCR_LANGUAGE_UNAVAILABLE")
-        ocr_cmd = _vision_command(str(path), ",".join(langs))
-        status, raw = await _run(ocr_cmd, 8, 4 * MAX_DOCUMENT_BYTES)
         result = json.loads(raw)
         if status or result.get("ok") is not True:
             code = {
@@ -232,11 +230,16 @@ async def _vision(path: Path, language: str) -> tuple[str, list[str], float | No
                 "INVALID_IMAGE": "OCR_INVALID_IMAGE",
             }
             raise _error(code.get(result.get("error_code"), "OCR_FAILED"))
-        if result["effective_languages"] != langs or result["provider"] != "apple-vision":
+        effective = result["effective_languages"]
+        if (
+            result["provider"] != "apple-vision"
+            or not _valid_effective_languages("apple-vision", language, effective)
+            or result.get("requested_languages", effective) != langs
+        ):
             raise _error("OCR_LANGUAGE_MISMATCH")
         if not isinstance(result["text"], str):
             raise ValueError
-        return result["text"], langs, result.get("confidence")
+        return result["text"], effective, result.get("confidence")
     except (ValueError, KeyError, TypeError, AttributeError):
         raise _error("OCR_FAILED") from None
 
@@ -265,8 +268,11 @@ async def recognize(
         raise _error("OCR_EMPTY")
     if len(text.encode("utf-8")) > MAX_DOCUMENT_BYTES:
         raise _error("OCR_OUTPUT_LIMIT")
-    mismatch = (language in ("zh", "mixed") and not re.search(r"[\u3400-\u9fff]", text)) or (
-        language in ("en", "mixed") and not re.search(r"[a-zA-Z]", text)
+    requested = _languages(provider, language)
+    mismatch = (
+        langs != requested
+        or (language in ("zh", "mixed") and not contains_chinese(text))
+        or (language in ("en", "mixed") and not re.search(r"[a-zA-Z]", text))
     )
     if mismatch and not allow_partial:
         raise _error("OCR_LANGUAGE_MISMATCH")
@@ -282,7 +288,7 @@ async def recognize(
         "ocr": {
             "provider": provider,
             "language": language,
-            "requested_languages": langs,
+            "requested_languages": requested,
             "effective_languages": langs,
             "duration_ms": round((time.monotonic() - started) * 1000),
             "confidence": confidence,

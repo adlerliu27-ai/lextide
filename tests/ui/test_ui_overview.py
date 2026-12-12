@@ -132,7 +132,10 @@ def test_recent_table_fits_content_without_a_blank_table(overview, gui):
     gui.processEvents()
     assert one < table.height() < 207
     table.setRowCount(4)
-    assert table.height() == 207
+    gui.processEvents()
+    assert table.height() <= 244
+    assert table.verticalScrollBar().maximum() == 0
+    assert table.rowViewportPosition(3) + table.rowHeight(3) <= table.viewport().height()
     table.setRowCount(0)
     assert table.isHidden() and overview.recent_empty_label.isVisible()
 

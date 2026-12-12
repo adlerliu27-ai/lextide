@@ -164,7 +164,7 @@ class MainWindow(QMainWindow):
         self._cues: list[Any] = []
         self.setWindowTitle(tr("Lextide — A Text-to-Speech and Listening Studio"))
         self.setWindowIcon(QIcon(str(ASSETS / "brand" / "lextide-app-icon-1024.png")))
-        self.resize(1180, 800)
+        self.resize(1180, 832)
         self.setMinimumSize(980, 700)
         root = QWidget()
         main = QHBoxLayout(root)
@@ -903,7 +903,7 @@ class MainWindow(QMainWindow):
         for combo in (self.theme_combo, self.language_combo):
             combo.setFixedWidth(180)
         self.language_hint = label(
-            "Save to apply the language immediately.",
+            "Language changes are saved automatically.",
             "muted",
             wrap=True,
         )
@@ -1245,6 +1245,7 @@ class MainWindow(QMainWindow):
             22 if enabled else 20, 10 if enabled else 12, 22 if enabled else 20, 8
         )
         self.translation_tools.setVisible(not enabled and bool(self._cues))
+        self.subtitle_status_label.setVisible(not enabled and bool(self._cues))
         self.focus_check.setText(tr("Exit focus view") if enabled else tr("Focus view"))
         self.session_details_toggle.setVisible(not enabled)
         self.listen_aside.setVisible(not enabled and self.session_details_toggle.isChecked())
@@ -1389,7 +1390,7 @@ class MainWindow(QMainWindow):
             self.transcript_list if self._cues else self.transcript_empty
         )
         self.translation_tools.setVisible(bool(self._cues) and not self.focus_check.isChecked())
-        self.subtitle_status_label.setVisible(bool(self._cues))
+        self.subtitle_status_label.setVisible(bool(self._cues) and not self.focus_check.isChecked())
         self.transcript_list.setProperty("active_cue", -1)
         self.transcript_list.clear()
         for index, cue in enumerate(cues):

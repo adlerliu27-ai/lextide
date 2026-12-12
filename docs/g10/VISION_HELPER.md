@@ -40,9 +40,12 @@ probe against the newly built `Lextide.app` and records the result in
   cancellable subprocess with an 8-second recognition deadline and enforces
   output budgets and process reaping.
 - A Chinese request (`zh-Hans`) returning text with no Han characters fails with
-  `LANGUAGE_MISMATCH`. The worker performs exactly one accurate recognition
-  attempt with language correction enabled and never falls back to another
-  language or OCR engine.
+  `LANGUAGE_MISMATCH`. The recognition process checks supported languages and
+  performs one accurate recognition attempt. For a mixed request only, a system
+  with English support but without Simplified Chinese uses `en-US`. The response
+  records both the requested and effective languages. The desktop review path
+  requires explicit review of any such fallback output. A strict caller receives
+  `OCR_LANGUAGE_MISMATCH`.
 - `LEXTIDE_VISION_HELPER` remains supported as an explicit override for external
   test harnesses.
 - On the G10/G10.2.3 test Mac, Vision accurate revision 3 lists both English and

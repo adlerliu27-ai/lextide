@@ -180,7 +180,7 @@ class OverviewView(QScrollArea):
         self.recent_table = QTableWidget(0, 3)
         self.recent_table.setHorizontalHeaderLabels([tr("Session"), tr("Status"), tr("Engine")])
         self.recent_table.verticalHeader().hide()
-        self.recent_table.verticalHeader().setDefaultSectionSize(51)
+        self.recent_table.verticalHeader().setDefaultSectionSize(49)
         self.recent_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.recent_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.recent_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -255,6 +255,6 @@ class OverviewView(QScrollArea):
         count = table.rowCount()
         height = table.horizontalHeader().sizeHint().height() + table.frameWidth() * 2
         height += count * table.verticalHeader().defaultSectionSize()
-        table.setFixedHeight(min(height, 207))
+        table.setFixedHeight(min(height, 244))
         table.setVisible(bool(count))
         self.recent_empty_label.setVisible(not count)

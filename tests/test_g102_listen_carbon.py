@@ -156,3 +156,20 @@ def test_play_control_is_a_real_circle_in_compact_and_loaded_bars(desktop, theme
     assert image.pixelColor(18, 0) != surface
     expected_fill = w._colors["accent"] if loaded else w._colors["tint"]
     assert image.pixelColor(18, 7) == QColor(expected_fill)
+
+
+def test_focus_hides_subtitle_status_even_when_cues_reload(desktop):
+    _, window, _ = desktop
+    window.show_page("Listen")
+    cues = [{"text": "A local subtitle.", "start_ms": 0}]
+    window.set_transcript(cues)
+    assert window.subtitle_status_label.isVisible()
+    window.focus_check.setChecked(True)
+    window.set_transcript(cues)
+    assert window.subtitle_status_label.isHidden()
+    window.focus_check.setChecked(False)
+    assert window.subtitle_status_label.isVisible()
+    window.focus_check.setChecked(True)
+    window.set_transcript([])
+    window.focus_check.setChecked(False)
+    assert window.subtitle_status_label.isHidden()
