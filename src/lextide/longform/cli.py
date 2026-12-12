@@ -135,9 +135,12 @@ def handle_command(args: argparse.Namespace) -> int:
     settings = Settings(voice, args.rate, args.timeout, args.engine)
     settings.validate()
     plan = chunk_document(prepared, args.engine, max_bytes=args.chunk_bytes)
-    print("--- 长文全文预览（本地）---")
-    print(prepared.tts_text)
-    print(f"--- 预览结束：{len(plan['segments'])} segments / {len(plan['chunks'])} chunks ---")
+    interactive = sys.stdin.isatty() and sys.stdout.isatty()
+    if args.preview or interactive:
+        print("--- 长文全文预览（本地）---")
+        print(prepared.tts_text)
+        segments, chunks = len(plan["segments"]), len(plan["chunks"])
+        print(f"--- 预览结束：{segments} segments / {chunks} chunks ---")
     print(f"清理修改：{len(prepared.changes)}；全文 SHA256：{prepared.sha256}")
     if args.preview:
         return 0
@@ -146,7 +149,7 @@ def handle_command(args: argparse.Namespace) -> int:
     if args.engine == "edge-tts" and not args.allow_online:
         raise StudioError("ONLINE_NOT_AUTHORIZED", "缺少本次 --allow-online；未发送请求。", 3)
     confirmed = args.confirm_text
-    if confirmed is None and sys.stdin.isatty():
+    if confirmed is None and interactive:
         notice = (
             "全文将分块发送给微软在线服务" if args.engine == "edge-tts" else "全文仅在本地离线合成"
         )
@@ -173,4 +176,4 @@ def handle_command(args: argparse.Namespace) -> int:
         audio_filter=args.kokoro_audio_filter,
         pause_ms=args.chunk_pause_ms,
     )
-    return _execute(task, args)
+    return _execute(task, args, expected_input=prepared)

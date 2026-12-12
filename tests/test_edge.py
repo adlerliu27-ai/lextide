@@ -24,6 +24,12 @@ def test_public_adapter_contract(monkeypatch, tmp_path):
         return [{"ShortName": "en-US-GuyNeural"}]
 
     class FakeCommunicate:
+        # edge-tts commits the byte count only after a turn.end event.
+        state = {
+            "chunk_audio_bytes": 0,
+            "cumulative_audio_bytes": len(b"fake audio for adapter contract only"),
+        }
+
         def __init__(self, text, voice, **kwargs):
             assert text == "Hello."
             assert voice == "en-US-GuyNeural"

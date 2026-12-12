@@ -402,6 +402,21 @@ def _same_local(path: Path, cached: dict) -> bool:
         return False
 
 
+async def _online_chunk(task: Path, synthesis) -> dict:
+    """A file cancellation must also interrupt a lease wait or Retry-After sleep."""
+    request = asyncio.create_task(synthesis)
+    try:
+        while not request.done():
+            if (task / "cancel.request").exists():
+                raise asyncio.CancelledError
+            await asyncio.wait({request}, timeout=0.1)
+        return request.result()
+    finally:
+        if not request.done():
+            request.cancel()
+            await asyncio.gather(request, return_exceptions=True)
+
+
 async def run_task(
     task: Path,
     *,
@@ -425,7 +440,7 @@ async def run_task(
         postprocessing_settings(
             settings.engine, config["audio_filter"], saved=config["audio_postprocessing"]
         )
-        if settings.engine == "edge-tts" and not allow_online:
+        if settings.engine == "edge-tts" and allow_online is not True:
             raise StudioError(
                 "ONLINE_NOT_AUTHORIZED", "恢复在线任务也必须提供本次 --allow-online。", 3
             )
@@ -521,8 +536,13 @@ async def run_task(
                             _save(task, manifest)
                             generated = work / f"chunk-{saved['index']:06d}.wav"
                             generated.unlink(missing_ok=True)
-                            metadata = await engine.synthesize(
+                            synthesis = engine.synthesize(
                                 chunk["text"], generated, allow_online=allow_online
+                            )
+                            metadata = (
+                                await _online_chunk(task, synthesis)
+                                if settings.engine == "edge-tts"
+                                else await synthesis
                             )
                             cached = cache.publish(key, request, generated, metadata)
                             generated.unlink(missing_ok=True)
@@ -578,6 +598,11 @@ async def run_task(
                 output = _finish_export(task, export_stage, manifest, result, ffmpeg, ffprobe)
                 return output
             except (asyncio.CancelledError, KeyboardInterrupt):
+                for interrupted in manifest["chunks"]:
+                    if interrupted["status"] == "synthesizing":
+                        interrupted["status"] = "pending"
+                if _cancelled(task, manifest):
+                    return None
                 if manifest["status"] in ACTIVE:
                     _transition(task, manifest, "paused")
                 raise

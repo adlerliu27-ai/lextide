@@ -7,7 +7,10 @@ import pytest
 
 
 @pytest.fixture(autouse=True)
-def no_network(monkeypatch):
+def no_network(monkeypatch, tmp_path):
+    # Mocked public calls must never write a real cooldown into the user profile.
+    monkeypatch.setenv("LEXTIDE_EDGE_COORDINATION_DIR", str(tmp_path / "edge-coordination"))
+
     def denied(*args, **kwargs):
         raise AssertionError("Network is forbidden in the offline test suite")
 

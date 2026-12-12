@@ -185,7 +185,8 @@ def main(argv: list[str] | None = None) -> int:
             )
             return 0
         prepared = prepare_text(text=args.text, input_path=args.input)
-        _show_preview(prepared, as_json=getattr(args, "json", False))
+        if args.command == "preview" or (sys.stdin.isatty() and sys.stdout.isatty()):
+            _show_preview(prepared, as_json=getattr(args, "json", False))
         if args.command == "preview":
             return 0
         voice = args.voice or ("en-US-GuyNeural" if args.engine == "edge-tts" else "af_heart")
@@ -199,7 +200,7 @@ def main(argv: list[str] | None = None) -> int:
             print("离线模式：文本仅在本地处理；不会联网下载或转交在线引擎。")
         confirmed = args.confirm_text
         if confirmed is None:
-            if not sys.stdin.isatty():
+            if not (sys.stdin.isatty() and sys.stdout.isatty()):
                 raise StudioError(
                     "TEXT_NOT_CONFIRMED", "非交互调用必须提供已审核的 --confirm-text 指纹。", 3
                 )

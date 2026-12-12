@@ -14,7 +14,8 @@ import aiohttp
 import certifi
 import edge_tts
 
-from ..errors import InputError
+from ..engines.edge_coordination import EdgeCoordinator, Retryable
+from ..errors import InputError, StudioError
 
 PROBE_TIMEOUT_SECONDS = 4.0
 _REACHABILITY_NOTICE = (
@@ -150,7 +151,21 @@ async def probe_edge_reachability() -> dict:
         context = ssl.create_default_context(cafile=certifi.where())
         async with asyncio.timeout(PROBE_TIMEOUT_SECONDS):
             async with aiohttp.TCPConnector(ssl=context) as connector:
-                voices = await edge_tts.list_voices(connector=connector)
+
+                async def catalogue():
+                    try:
+                        return await edge_tts.list_voices(connector=connector)
+                    except aiohttp.ClientResponseError as exc:
+                        if exc.status != 429:
+                            raise
+                        raise Retryable(
+                            StudioError("ONLINE_RATE_LIMITED", "HTTP 429", 4),
+                            (exc.headers or {}).get("Retry-After"),
+                            throttled=True,
+                        ) from None
+
+                # Probes share the throttle but must not turn into a retry loop.
+                voices = await EdgeCoordinator().run(catalogue, max_attempts=1)
         if (
             isinstance(voices, list)
             and voices
@@ -183,6 +198,10 @@ async def probe_edge_reachability() -> dict:
             "invalid_catalog",
             "The text-free Edge connectivity check did not return a valid voice catalogue.",
         )
+    except StudioError as exc:
+        if exc.code == "ONLINE_RATE_LIMITED":
+            return _probe_result(False, "http_error", "Edge returned HTTP 429.", 429)
+        return _probe_result(False, "connection_failed", "Edge is temporarily unavailable.")
     except TimeoutError:
         return _probe_result(False, "timeout", "The text-free Edge connectivity check timed out.")
     except aiohttp.ClientResponseError as exc:

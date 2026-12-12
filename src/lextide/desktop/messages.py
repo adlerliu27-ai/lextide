@@ -101,6 +101,12 @@ _CODES = {
     "ONLINE_NOT_AUTHORIZED": (
         "No online request was sent. Explicit permission is required for this run."
     ),
+    "ONLINE_RATE_LIMITED": "HTTP 429. Edge is rate limiting requests. Resume later.",
+    "ONLINE_COOLDOWN": "Edge is busy or cooling down. Resume later.",
+    "ONLINE_TLS_ERROR": "TLS verification failed. Check your connection and clock.",
+    "ONLINE_HANDSHAKE_FAILED": "Edge handshake failed. Check the service and connection.",
+    "ONLINE_DNS_ERROR": "Could not resolve the Edge host. Check your network.",
+    "ONLINE_INCOMPLETE_STREAM": "The audio stream ended early. Resume the task.",
     "ONLINE_TIMEOUT": "The online request timed out. Check your connection and resume the task.",
     "ONLINE_HTTP_ERROR": "The online service rejected the request. Retry later.",
     "ONLINE_CONNECTION_FAILED": (
