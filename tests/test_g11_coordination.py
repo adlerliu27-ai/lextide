@@ -140,7 +140,7 @@ def test_cancel_while_waiting_prevents_next_attempt(tmp_path):
 
     with pytest.raises(StudioError, match="cancelled"):
         asyncio.run(clock.coordinator(tmp_path).run(throttled, cancel=probe))
-    assert len(checks) == 2
+    assert len(checks) == 3
     assert clock.waits == [0.1]
 
 

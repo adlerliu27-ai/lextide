@@ -486,6 +486,13 @@ async def run_task(
             ffmpeg=ffmpeg,
             ffprobe=ffprobe,
         )
+        if settings.engine == "edge-tts" and isinstance(engine, LongEngine):
+
+            def check_cancel() -> None:
+                if (task / "cancel.request").exists():
+                    raise asyncio.CancelledError
+
+            engine.edge.cancel = check_cancel
         tools = resolve_media_tools(ffmpeg, ffprobe)
         if _decoder_version(tools[0]) != config["ffmpeg_version"]:
             raise InputError("FFmpeg 版本已改变；请创建新任务以使用新的导出配置。")

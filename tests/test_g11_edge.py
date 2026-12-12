@@ -188,3 +188,32 @@ def test_catalogue_probe_throttles_synthesis_without_sending_text(monkeypatch, t
         synth(EdgeEngine(), tmp_path / "audio")
     assert caught.value.code == "ONLINE_COOLDOWN"
     assert calls == [{"connector"}]
+
+
+def test_shortest_supported_timeout_still_allows_a_fast_first_request(upstream, tmp_path):
+    result = asyncio.run(
+        EdgeEngine().synthesize(PRIVATE, tmp_path / "audio", Settings(timeout=1), allow_online=True)
+    )
+    assert result.stream_complete
+
+
+def test_reject_wrapped_protocol_error_without_retry(upstream, tmp_path, engine):
+    events, calls = upstream
+    events.append(edge_tts.exceptions.WebSocketError(aiohttp.WebSocketError(1002, PRIVATE)))
+    with pytest.raises(StudioError) as caught:
+        synth(engine, tmp_path / "audio")
+    assert caught.value.code == "ONLINE_RESPONSE_ERROR"
+    assert calls == ["catalogue", "stream"]
+
+
+def test_cancel_after_catalogue_stops_before_first_text_request(upstream, tmp_path, engine):
+    _, calls = upstream
+
+    def check():
+        if calls:
+            raise asyncio.CancelledError
+
+    engine.cancel = check
+    with pytest.raises(asyncio.CancelledError):
+        synth(engine, tmp_path / "audio")
+    assert calls == ["catalogue"]

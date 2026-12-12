@@ -124,6 +124,7 @@ class EdgeCoordinator:
         cancel: Callable[[], None] | None = None,
         deadline: float | None = None,
         max_attempts: int = _MAX_ATTEMPTS,
+        catalogue: bool = False,
     ) -> _T:
         """Run a fresh operation per attempt, under the adapter's outer timeout.
 
@@ -158,7 +159,12 @@ class EdgeCoordinator:
                     delay = until - now
                     if delay <= 0:
                         # Reserve before sending, including when killed mid-request.
-                        self._save(now + self.interval, strikes, expiry)
+                        # A text-free lookup has to leave room for synthesis even
+                        # under the shortest supported one-second job budget.
+                        interval = min(0.5, self.interval) if catalogue else self.interval
+                        self._save(now + interval, strikes, expiry)
+                        if cancel:
+                            cancel()
                         try:
                             return await operation()
                         except Retryable as failure:

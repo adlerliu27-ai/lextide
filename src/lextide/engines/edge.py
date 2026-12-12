@@ -7,6 +7,7 @@ import os
 import socket
 import ssl
 import tempfile
+from collections.abc import Callable
 from importlib.metadata import version
 from pathlib import Path
 
@@ -55,7 +56,11 @@ async def _attempt(operation):
         aiohttp.ClientConnectionError,
         aiohttp.ClientPayloadError,
         edge_tts.exceptions.WebSocketError,
-    ):
+    ) as exc:
+        if isinstance(exc, edge_tts.exceptions.WebSocketError) and (
+            exc.args and isinstance(exc.args[0], aiohttp.WebSocketError)
+        ):
+            raise StudioError("ONLINE_RESPONSE_ERROR", "在线服务协议异常。", 4) from None
         raise Retryable(
             StudioError("ONLINE_CONNECTION_FAILED", "网络连接中断，请检查网络后恢复。", 4)
         ) from None
@@ -136,6 +141,7 @@ class EdgeEngine:
 
     def __init__(self, coordinator: EdgeCoordinator | None = None):
         self.coordinator = coordinator or EdgeCoordinator()
+        self.cancel: Callable[[], None] | None = None
         self._voices: frozenset[str] | None = None
 
     def capabilities(self) -> EngineCapabilities:
@@ -164,13 +170,17 @@ class EdgeEngine:
             async with asyncio.timeout_at(deadline):
                 if self._voices is None:
                     self._voices = await self.coordinator.run(
-                        lambda: _attempt(_catalogue), deadline=deadline
+                        lambda: _attempt(_catalogue),
+                        deadline=deadline,
+                        cancel=self.cancel,
+                        catalogue=True,
                     )
                 if settings.voice not in self._voices:
                     raise InputError("服务未提供所选 voice，请核对英文 voice 名称后重试。")
                 return await self.coordinator.run(
                     lambda: _attempt(lambda: _stream(text, destination, settings)),
                     deadline=deadline,
+                    cancel=self.cancel,
                 )
         except TimeoutError:
             raise StudioError("ONLINE_TIMEOUT", "在线请求超时，请检查网络后恢复。", 4) from None
