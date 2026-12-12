@@ -1,0 +1,41 @@
+Lextide 0.11.0 · edge-tts 7.3.1 source file license map
+Upstream license terms are in the original LICENSE, reproduced in this package.
+The MIT grant applies only to src/edge_tts/srt_composer.py.
+All remaining files follow the upstream LGPLv3 grant. Preserve the original
+copyright notices, license texts and this attribution when redistributing.
+PYZ indicates a frozen module. Other rows are listed for source provenance.
+Metadata and license copies may also occur as data files in the application.
+No permission for Microsoft online services is inferred from these terms.
+
+License | PYZ module | source file
+LGPL-3.0 | — | LICENSE
+LGPL-3.0 | — | PKG-INFO
+LGPL-3.0 | — | README.md
+LGPL-3.0 | — | setup.cfg
+LGPL-3.0 | — | setup.py
+LGPL-3.0 | — | src/edge_playback/__init__.py
+LGPL-3.0 | — | src/edge_playback/__main__.py
+LGPL-3.0 | — | src/edge_playback/py.typed
+LGPL-3.0 | — | src/edge_playback/util.py
+LGPL-3.0 | — | src/edge_playback/win32_playback.py
+LGPL-3.0 | edge_tts | src/edge_tts/__init__.py
+LGPL-3.0 | — | src/edge_tts/__main__.py
+LGPL-3.0 | edge_tts.communicate | src/edge_tts/communicate.py
+LGPL-3.0 | edge_tts.constants | src/edge_tts/constants.py
+LGPL-3.0 | edge_tts.data_classes | src/edge_tts/data_classes.py
+LGPL-3.0 | edge_tts.drm | src/edge_tts/drm.py
+LGPL-3.0 | edge_tts.exceptions | src/edge_tts/exceptions.py
+LGPL-3.0 | — | src/edge_tts/progress.py
+LGPL-3.0 | — | src/edge_tts/py.typed
+MIT | edge_tts.srt_composer | src/edge_tts/srt_composer.py
+LGPL-3.0 | edge_tts.submaker | src/edge_tts/submaker.py
+LGPL-3.0 | edge_tts.typing | src/edge_tts/typing.py
+LGPL-3.0 | — | src/edge_tts/util.py
+LGPL-3.0 | edge_tts.version | src/edge_tts/version.py
+LGPL-3.0 | edge_tts.voices | src/edge_tts/voices.py
+LGPL-3.0 | — | src/edge_tts.egg-info/PKG-INFO
+LGPL-3.0 | — | src/edge_tts.egg-info/SOURCES.txt
+LGPL-3.0 | — | src/edge_tts.egg-info/dependency_links.txt
+LGPL-3.0 | — | src/edge_tts.egg-info/entry_points.txt
+LGPL-3.0 | — | src/edge_tts.egg-info/requires.txt
+LGPL-3.0 | — | src/edge_tts.egg-info/top_level.txt

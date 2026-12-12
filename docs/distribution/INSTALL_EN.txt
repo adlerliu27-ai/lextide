@@ -3,7 +3,9 @@ AD_HOC_DEVELOPMENT_ONLY
 NOT_DEVELOPER_ID_SIGNED
 NOTARIZATION_NOT_PERFORMED
 
-Internal testing only. The publisher has no Developer ID signature on this build.
+Internal testing only. This Apple silicon build requires macOS 26 or later.
+Tested locally on 27.2.1. Gatekeeper may block the first launch.
+ The publisher has no Developer ID signature on this build.
 Apple has not notarized it. A local checksum alone cannot establish who made it.
 
 1. Confirm the source and compare the entire SHA-256 with a trusted release
@@ -16,7 +18,8 @@ Apple has not notarized it. A local checksum alone cannot establish who made it.
 3. Open the copied app. If macOS cannot verify the developer, cancel and
    check the source again. Only if you trust this exact copy, go to System
    Settings > Privacy & Security and choose Open Anyway if offered. Confirm
-   the prompt. If the app is flagged as damaged, changed or malicious, stop.
+   the prompt. If the option is absent or restricted by policy, stop.
+   Never remove quarantine or turn off Gatekeeper. If the app is flagged as damaged, changed or malicious, stop.
    Keep system protections enabled. See https://support.apple.com/en-us/102445
 4. Configure external FFmpeg and ffprobe in Settings for audio export. Qt
    playback libraries do not supply those commands. Tesseract needs its own

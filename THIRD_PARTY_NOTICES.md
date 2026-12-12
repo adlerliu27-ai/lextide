@@ -96,10 +96,9 @@ planning any later redistribution. This inventory is not a completed distributio
 | pypdf | 6.21.1 | BSD-3-Clause; installed LICENSE and [publisher metadata](https://pypi.org/project/pypdf/6.21.1/) |
 | markdown-it-py | 4.2.0 | MIT; installed LICENSE and upstream markdown-it notice |
 | mdurl | 0.1.2 | MIT; installed LICENSE |
-| Logo and original line icons | User design pack | User authorized local integration; retain ownership and confirm public distribution permission before release |
+| Logo and original line icons | User design pack | See [asset terms](ASSETS_LICENSE.md) and [brand learning license](BRAND_LEARNING_LICENSE.md) |
 
-The app uses Qt Widgets / SVG / Multimedia. PySide6's optional WebEngine/Pdf wheels are not
-dependencies and are not installed. The local Qt Multimedia runtime reports bundled FFmpeg
+The app uses Qt Widgets / SVG / Multimedia. The macOS candidate excludes WebEngine and QtPdf from the frozen runtime. The local Qt Multimedia runtime reports bundled FFmpeg
 9.0.1, LGPL 2.1 or later; the existing synthesis tools remain the separately installed FFmpeg
 9.0.2. Any future app distribution must inventory the actual Qt modules, multimedia codecs,
 dynamic libraries and their notices, including corresponding source/relinking obligations where

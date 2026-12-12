@@ -10,6 +10,7 @@ import shutil
 import struct
 import subprocess
 import tempfile
+import zipfile
 from pathlib import Path
 
 GUIDE = "Read Me"
@@ -19,6 +20,7 @@ DOCUMENTS = (
     "RELEASE_NOTES.md",
     "THIRD_PARTY_NOTICES.txt",
     "SOURCE_ACCESS.md",
+    "SOURCE_MANIFEST.json",
     "BRAND_LEARNING_LICENSE.md",
     "LICENSE",
     "ASSETS_LICENSE.md",
@@ -149,6 +151,25 @@ def create(build: Path, materials: Path, output: Path) -> None:
             if source.is_symlink() or not source.is_file() or not source.stat().st_size:
                 raise ValueError(f"Missing or unsafe material {name}")
             shutil.copyfile(source, guide / name)
+        with zipfile.ZipFile(guide / supplemental) as archive:
+            manifest = (guide / "SOURCE_MANIFEST.json").read_bytes()
+            if archive.read("SOURCE_MANIFEST.json") != manifest:
+                raise ValueError("External source manifest differs from the archive")
+            sources = json.loads(manifest)
+            if sources["commit"] != commit or sources["version"] != version:
+                raise ValueError("Source manifest does not match the bundle")
+            names = archive.namelist()
+            expected = {item["file"] for item in sources["files"]}
+            if (
+                not expected
+                or len(names) != len(set(names))
+                or set(names) != expected | {"SOURCE_MANIFEST.json", "SHA256SUMS"}
+            ):
+                raise ValueError("Incomplete or ambiguous archive")
+            for row in sources["files"]:
+                with archive.open(row["file"]) as stream:
+                    if hashlib.file_digest(stream, "sha256").hexdigest() != row["sha256"]:
+                        raise ValueError("Source package checksum mismatch")
         subprocess.run(["/usr/bin/ditto", app, stage / app.name], check=True)
         verify_bundle(stage / app.name, record, inventory)
         (stage / "Applications").symlink_to("/Applications")

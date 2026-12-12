@@ -54,7 +54,7 @@ Scanned-PDF OCR, built-in screen capture, automatic translation, word-level alig
 
 ## Run from source on macOS
 
-The native development bundle is built for **Apple Silicon (arm64)**; current acceptance evidence is from macOS 27.2.1. The bundle declares macOS 13 as its minimum, but older macOS and Intel are not yet verified.
+The native development bundle is built for **Apple Silicon (arm64)**; current acceptance evidence is from macOS 27.2.1. This arm64 build requires macOS 26 or later because of the deployment target of the bundled Python bindings. The minimum itself has not been tested. This restriction applies to this bundle, not every source installation.
 
 Install Python **3.12–3.14**, [uv](https://docs.astral.sh/uv/getting-started/installation/) and FFmpeg/ffprobe using your preferred trusted source. Python 3.13 is a useful choice if you also plan to install Kokoro's separate runtime. No administrator permissions are requested by Lextide.
 

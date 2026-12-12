@@ -70,7 +70,7 @@ app = BUNDLE(
         'CFBundleDisplayName': 'Lextide', 'CFBundleName': 'Lextide',
         'CFBundleShortVersionString': version, 'CFBundleVersion': version,
         'NSHighResolutionCapable': True, 'NSPrincipalClass': 'NSApplication',
-        'LSMinimumSystemVersion': '13.0',
+        "LSMinimumSystemVersion": "26.0",
         'LSApplicationCategoryType': 'public.app-category.education',
         'LextideDistributionStatus': 'DEVELOPMENT_RELEASE_PENDING',
         'LextideBuildCommit': os.environ['LEXTIDE_BUILD_COMMIT'],

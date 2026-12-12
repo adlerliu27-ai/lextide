@@ -50,14 +50,46 @@ def runtime_distributions() -> list[str]:
     return sorted(seen)
 
 
+def check_notices(folder: Path) -> None:
+    """A missing notice or an unreviewed reference page must stop the build."""
+    index = folder / "SOURCE_MANIFEST.json"
+    files = set()
+    if folder.is_symlink() or index.is_symlink():
+        raise ValueError("Refusing redirected notice directory or manifest")
+    for item in folder.rglob("*"):
+        if item.is_symlink():
+            raise ValueError("Unexpected link in notice directory")
+        if item.is_file() and item != index:
+            files.add(item.relative_to(folder).as_posix())
+    entries = json.loads(index.read_bytes())["files"]
+    names = {entry["file"] for entry in entries}
+    if not names or names != files or len(entries) != len(names):
+        raise ValueError("Supplemental notice inventory mismatch")
+    for row in entries:
+        item = folder / row["file"]
+        if (
+            item.suffix.lower() in {".html", ".htm"}
+            or not row["bytes"]
+            or item.stat().st_size != row["bytes"]
+            or sha256(item) != row["sha256"]
+        ):
+            raise ValueError(f"Unexpected notice or digest mismatch: {item.name}")
+
+
 def prepare_licenses(staging: Path) -> list[dict]:
     destination = staging / "licenses"
     destination.mkdir()
-    for notice in ("LICENSE", "ASSETS_LICENSE.md", "TRADEMARKS.md", "THIRD_PARTY_NOTICES.md"):
+    for notice in (
+        "LICENSE",
+        "ASSETS_LICENSE.md",
+        "BRAND_LEARNING_LICENSE.md",
+        "TRADEMARKS.md",
+        "THIRD_PARTY_NOTICES.md",
+    ):
         shutil.copy2(ROOT / notice, destination)
     supplied = ROOT / "packaging/macos/licenses"
-    if supplied.exists():
-        shutil.copytree(supplied, destination / "supplemental")
+    check_notices(supplied)
+    shutil.copytree(supplied, destination / "supplemental")
     rows = []
     for name in sorted(set(runtime_distributions() + ["pyinstaller", "pyinstaller-hooks-contrib"])):
         dist = metadata.distribution(name)
@@ -147,6 +179,8 @@ def main() -> None:
     version = metadata.version("lextide")
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     dirty = bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT))
+    if dirty:
+        raise SystemExit("Expected a clean source checkout")
     inputs = [
         ROOT / "README.md",
         ROOT / "pyproject.toml",
@@ -157,11 +191,24 @@ def main() -> None:
         ROOT / "LICENSE",
         ROOT / "ASSETS_LICENSE.md",
         ROOT / "TRADEMARKS.md",
+        ROOT / "BRAND_LEARNING_LICENSE.md",
     ]
-    for folder in ("src/lextide", "packaging/macos", "scripts", "docs/release"):
+    for folder in (
+        "src/lextide",
+        "packaging/macos",
+        "scripts",
+        "docs/release",
+        "docs/distribution",
+    ):
         inputs.extend(
             p for p in (ROOT / folder).rglob("*") if p.is_file() and "__pycache__" not in p.parts
         )
+    tracked = set(
+        subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT, text=True).split("\0")
+    )
+    for item in inputs:
+        if item.is_symlink() or item.relative_to(ROOT).as_posix() not in tracked:
+            raise SystemExit(f"Untracked or redirected build input: {item.name}")
     source_hashes = {str(p.relative_to(ROOT)): sha256(p) for p in sorted(inputs)}
     info = {
         "version": version,
@@ -175,7 +222,7 @@ def main() -> None:
         "source_sha256": source_hashes,
         "bundle_identifier": "local.lextide.development",
         "signing": "AD_HOC_DEVELOPMENT_ONLY",
-        "notarization": "NOTARIZATION_PENDING",
+        "notarization": "NOTARIZATION_NOT_PERFORMED",
         "external_dependencies": ["ffmpeg", "ffprobe", "optional Kokoro runtime and models"],
     }
     # Apple Vision OCR runs via the bundled Python worker (--vision-ocr) using PyObjC.
