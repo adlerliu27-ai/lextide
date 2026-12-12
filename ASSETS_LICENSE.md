@@ -11,18 +11,21 @@ The scope boundary is:
 | Scope | Terms |
 |---|---|
 | Original project source code, tests, scripts, configuration, documentation prose | **MIT** (`LICENSE`) |
-| Brand Assets: app icon PNG, brand symbol SVG (`src/lextide/desktop/assets/brand/**`) | **Brand reserved** — see `TRADEMARKS.md` |
+| Brand Assets: app icon PNG, brand symbol SVG (`src/lextide/desktop/assets/brand/**`) | [Brand Learning License](BRAND_LEARNING_LICENSE.md) and [brand policy](TRADEMARKS.md) |
 | Functional UI icons and design tokens (`src/lextide/desktop/assets/icons/**`, `src/lextide/desktop/assets/design-tokens.json`) | **MIT-compatible** — see below |
 | Documentation screenshots (`docs/images/**`) | **Documentation use** — see below |
 | Third-party code, models, voices, fonts and license texts | **Their own terms** — see `THIRD_PARTY_NOTICES.md` |
 
-## 1. Brand Assets — reserved
+## 1. Brand Assets — learning and research
 
 `src/lextide/desktop/assets/brand/lextide-app-icon-1024.png` and
 `src/lextide/desktop/assets/brand/lextide-symbol-editable.svg` are Brand Assets.
-They are **not** MIT-licensed. Their use is governed by `TRADEMARKS.md`:
-personal and educational use is permitted, commercial use as another product's
-brand requires prior written permission.
+The [Brand Learning License](BRAND_LEARNING_LICENSE.md) covers these files
+and their official study exports. Personal study, research and non-commercial
+educational display are permitted. Commercial branding, advertising, merchandise
+and packaging require prior written permission from Mingjia Liu. Contact
+[mingjial@smu.edu](mailto:mingjial@smu.edu). The MIT license does not cover
+these marks. See [the brand policy](TRADEMARKS.md) for details.
 
 ## 2. Functional UI icons and design tokens — MIT-compatible
 
@@ -60,7 +63,7 @@ contain no personal documents, task content, account details or local paths.
 
 ## 4. Files covered by this document
 
-The complete inventory of 36 asset files, with byte sizes, SHA-256 digests,
+The historical inventory of 36 asset files, with byte sizes, SHA-256 digests,
 source evidence and per-file classification, is recorded in
 `docs/release/ASSET_RELEASE_MANIFEST.md`.
 

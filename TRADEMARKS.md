@@ -1,12 +1,12 @@
 # Lextide trademarks and brand policy
 
 Copyright © 2026 Mingjia Liu. All rights reserved, except for the limited
-permissions expressly granted in `ASSETS_LICENSE.md` and below.
+permissions expressly granted below, in [the asset terms](ASSETS_LICENSE.md)
+and in the [Brand Learning License](BRAND_LEARNING_LICENSE.md).
 
-Lextide is a personal open-source project by **Mingjia Liu**. The Lextide name,
-wordmark and logo are **not registered trademarks**. This document describes the
-project's brand usage policy; it does not claim any registered trademark right,
-and the symbols "®" or "™" are deliberately not used.
+Lextide is a personal open-source project by **Mingjia Liu**. This policy makes
+no claim of trademark registration. Do not present the Lextide name or logo
+as a registered trademark.
 
 ## What is covered
 
@@ -44,9 +44,15 @@ Ordinary factual mention of the project, and uses that applicable law already
 permits (such as fair use or fair dealing), do not require prior permission.
 Nothing in this policy is intended to restrict those uses.
 
+The [Brand Learning License](BRAND_LEARNING_LICENSE.md) also permits
+downloading and inspecting the originals, editing a private copy for study or
+research, and displaying the supplied exports in non-commercial education.
+A modified exercise must be identified as unofficial.
+
 ## Requires prior written permission
 
-The following need written permission from Mingjia Liu:
+For any of the following, contact Mingjia Liu at
+[mingjial@smu.edu](mailto:mingjial@smu.edu) and obtain prior written permission.
 
 - Using a Brand Asset as the logo or mark of a different commercial product.
 - Selling merchandise that carries the Brand Assets.
