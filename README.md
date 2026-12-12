@@ -8,6 +8,8 @@ Choose **Microsoft Edge TTS (online)** to send the reviewed text with your appro
 
 **0.11.0 release candidate** · [What's changed](docs/release/RELEASE_NOTES_0_11_0.md) · [v0.10.0](https://github.com/adlerliu27-ai/lextide/releases/tag/v0.10.0) remains the latest tagged source release. This candidate is for local testing. No prebuilt app is distributed.
 
+[Mac test image instructions](docs/distribution/INSTALL_EN.txt) · [中文安装说明](docs/distribution/INSTALL_ZH.txt) · [Windows packaging status](packaging/windows/README.md) · [Brand learning resources](docs/brand/README.md)
+
 ## Repository guide
 
 | Path | What you'll find |

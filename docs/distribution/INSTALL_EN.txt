@@ -1,0 +1,28 @@
+Lextide 0.11.0  /  Apple silicon  /  Ad-hoc · Unnotarized Early Access
+AD_HOC_DEVELOPMENT_ONLY
+NOT_DEVELOPER_ID_SIGNED
+NOTARIZATION_NOT_PERFORMED
+
+Internal testing only. The publisher has no Developer ID signature on this build.
+Apple has not notarized it. A local checksum alone cannot establish who made it.
+
+1. Confirm the source and compare the entire SHA-256 with a trusted release
+   record. In Terminal, run shasum -a 256 Lextide-0.11.0-macOS-arm64.dmg
+   in the download folder. Stop on any mismatch.
+2. Open the DMG. Read the notices and source information in Read Me.
+   If you already have Lextide, do not replace it. For internal testing, copy
+   the app to a new folder and use the isolated test procedure in the handoff.
+   On a clean Mac, drag Lextide to Applications. Eject the image.
+3. Open the copied app. If macOS cannot verify the developer, cancel and
+   check the source again. Only if you trust this exact copy, go to System
+   Settings > Privacy & Security and choose Open Anyway if offered. Confirm
+   the prompt. If the app is flagged as damaged, changed or malicious, stop.
+   Keep system protections enabled. See https://support.apple.com/en-us/102445
+4. Configure external FFmpeg and ffprobe in Settings for audio export. Qt
+   playback libraries do not supply those commands. Tesseract needs its own
+   language data. Apple Vision uses the local system framework. Review OCR
+   before adopting it. Kokoro needs a separate runtime, model and voices.
+   Edge sends text online only with your explicit approval.
+
+To remove this copy, quit it and move only the copied app to Trash. Keep
+the data, audio and task folders unless you have backed them up separately.
