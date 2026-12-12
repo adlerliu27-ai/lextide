@@ -21,7 +21,7 @@ from ..errors import InputError, StudioError, ValidationError
 from ..jobs import ARTIFACT_NAMES, _validate_model_record
 from ..reading import validate_reading_text
 from ..text import PreparedText
-from .document import TEXT_RULE_VERSION, chunk_document
+from .document import TEXT_RULE_VERSION, chunk_document, prepare_document
 from .media import (
     LongEngine,
     _decoder_version,
@@ -306,6 +306,25 @@ def _load(task: Path) -> tuple[dict, dict]:
     return manifest, plan
 
 
+def _check_partition(root: Path, plan: dict, config: dict, text: str) -> None:
+    """Rebuild once before synthesis or offline verification, never on a status poll."""
+    try:
+        original = _read_text(root / "original.txt", ARTIFACT_LIMITS["original.txt"])
+        prepared = prepare_document(text=original)
+        if prepared.tts_text != text:
+            raise ValueError
+        rebuilt = chunk_document(
+            prepared,
+            config["settings"]["engine"],
+            config["chunk_bytes"],
+            rule_version=plan["rule_version"],
+        )
+        if canonical_key(rebuilt) != canonical_key(plan):
+            raise ValueError
+    except (KeyError, TypeError, ValueError, InputError):
+        raise ValidationError("分块计划与已审核正文、算法版本或顺序不一致。") from None
+
+
 def _save(task: Path, manifest: dict) -> None:
     manifest["updated_at"] = _now()
     _bounded_json(manifest)
@@ -444,13 +463,16 @@ async def run_task(
             raise StudioError(
                 "ONLINE_NOT_AUTHORIZED", "恢复在线任务也必须提供本次 --allow-online。", 3
             )
-        validate_reading_text(_read_text(task / "tts.txt", ARTIFACT_LIMITS["tts.txt"]), settings)
+        text = _read_text(task / "tts.txt", ARTIFACT_LIMITS["tts.txt"])
+        validate_reading_text(text, settings)
+        _check_partition(task, plan, config, text)
         if expected_input is not None:
             import hashlib
 
             if (
                 hashlib.sha256(expected_input.original_bytes).hexdigest()
                 != manifest["inputs"]["original.txt"]
+                or expected_input.tts_text != text
             ):
                 raise InputError("恢复输入与已保存原文不一致；请创建新任务。")
         for name, value in (expected_options or {}).items():
@@ -786,6 +808,18 @@ def verify_export(path: Path, *, ffmpeg: str | None = None, ffprobe: str | None 
             or manifest["stream"]["audio_sha256"] != manifest["artifacts"]["audio.mp3"]["sha256"]
         ):
             raise ValueError
+        plan = read_json(path / "plan.json")
+        _check_partition(
+            path, plan, manifest["config"], _read_text(path / "tts.txt", ARTIFACT_LIMITS["tts.txt"])
+        )
+        for chunk, saved in zip(plan["chunks"], manifest["chunks"], strict=True):
+            if (
+                saved["index"] != chunk["index"]
+                or saved["chunk_id"] != chunk["chunk_id"]
+                or saved["input_sha256"] != chunk["text_sha256"]
+                or saved["cache_key"] != canonical_key(_request(chunk, manifest["engine"], plan))
+            ):
+                raise ValueError
         tools = resolve_media_tools(ffmpeg, ffprobe)
         audio = validate_export_audio(path / "audio.mp3", ffmpeg=tools[0], ffprobe=tools[1])
         subtitles = validate_export_srt(

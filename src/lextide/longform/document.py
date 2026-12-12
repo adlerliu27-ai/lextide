@@ -15,9 +15,11 @@ from pathlib import Path
 
 from ..errors import InputError
 from ..text import PreparedText
+from .semantic import semantic_breaks
 
 TEXT_RULE_VERSION = "minimal-whitespace-linear-v1"
-RULE_VERSION = "english-document-chunks-v1"
+LEGACY_RULE_VERSION = "english-document-chunks-v1"
+RULE_VERSION = "english-document-chunks-v2"
 MAX_DOCUMENT_BYTES = 1024 * 1024
 MAX_CHUNKS = 2000
 _CLEANUP = re.compile(r"\r\n?|\t")
@@ -170,19 +172,27 @@ def _segments(text: str) -> tuple[list[dict], list[int]]:
     return result, paragraph_ends
 
 
-def chunk_document(prepared: PreparedText, engine_id: str, max_bytes: int | None = None) -> dict:
+def chunk_document(
+    prepared: PreparedText,
+    engine_id: str,
+    max_bytes: int | None = None,
+    *,
+    rule_version: str = RULE_VERSION,
+) -> dict:
     """Build an exact partition with deterministic engine-specific byte budgets.
 
     Edge budgets HTML-escaped UTF-8; Kokoro budgets plain UTF-8. Both have a
     3000-byte engineering ceiling; the Kokoro default is deliberately conservative
-    and is not a measured performance optimum. Prefer paragraph, then sentence,
-    then whitespace boundaries. Long tokens fall back to Unicode code points
-    (not grapheme clusters); no UTF-8 sequence is ever cut.
+    and is not a measured performance optimum. Prefer complete semantic units
+    and paragraphs, then sentences, clauses and whitespace. Long tokens may
+    require a Unicode code point cut. v1 replays the original G3 partition.
 
     A chunk must contain a Unicode letter or number. Numeric-only chunks are
     allowed by both accepted adapters. Punctuation/whitespace-only fragments
     stay attached; inputs for which the budget cannot do this fail locally.
     """
+    if rule_version not in (RULE_VERSION, LEGACY_RULE_VERSION):
+        raise InputError("不支持的分块规则版本。")
     if not isinstance(engine_id, str) or engine_id not in _DEFAULT_BYTES:
         raise InputError("engine 必须是 edge-tts 或 kokoro。")
     if max_bytes is None:
@@ -210,6 +220,14 @@ def chunk_document(prepared: PreparedText, engine_id: str, max_bytes: int | None
         raise InputError("G3 文本上限为 1 MiB。")
     segments, paragraph_ends = _segments(text)
     sentence_ends = [segment["end"] for segment in segments]
+    blocked = None
+    tiers = (paragraph_ends, sentence_ends)
+    if rule_version == RULE_VERSION:
+        blocked, starts, clauses = semantic_breaks(text, segments, costs, max_bytes)
+        tiers = tuple(
+            [end for end in tier if not blocked[end]]
+            for tier in (sorted(set(paragraph_ends).union(starts)), sentence_ends, clauses)
+        )
     spaces = list(re.finditer(r"\s+", text))
     space_starts = [match.start() for match in spaces]
     chunks = []
@@ -237,13 +255,28 @@ def chunk_document(prepared: PreparedText, engine_id: str, max_bytes: int | None
         if hard_end < len(text) and hard_end > meaningful[-1]:
             hard_end = meaningful[-1]
         candidates = []
-        for boundaries in (paragraph_ends, sentence_ends):
+        for boundaries in tiers:
             index = bisect_right(boundaries, hard_end) - 1
             if index >= 0:
                 candidates.append(boundaries[index])
         space_index = bisect_left(space_starts, hard_end) - 1
         if space_index >= 0:
             candidates.append(min(spaces[space_index].end(), hard_end))
+        if blocked is not None:
+            if space_index >= 0:
+                candidates.append(space_starts[space_index])
+            candidates = [end for end in candidates if not blocked[end]]
+            # Oversized tokens are the last resort. Avoid detaching accents
+            # from their base letter when a shorter complete prefix fits.
+            if hard_end < len(text):
+                safe = hard_end
+                while safe > start and (blocked[safe] or unicodedata.combining(text[safe])):
+                    safe -= 1
+                candidates.append(safe)
+                # Two exact-budget groups sometimes leave no room for even
+                # their separator. Relax the mask before cutting a word.
+                if space_index >= 0:
+                    candidates.append(min(spaces[space_index].end(), hard_end))
         candidates.append(hard_end)
         end = next((end for end in candidates if end > start and viable(end)), None)
         if end is None:
@@ -283,7 +316,7 @@ def chunk_document(prepared: PreparedText, engine_id: str, max_bytes: int | None
         )
         start = end
     return {
-        "rule_version": RULE_VERSION,
+        "rule_version": rule_version,
         "engine_id": engine_id,
         "max_bytes": max_bytes,
         "segments": segments,
