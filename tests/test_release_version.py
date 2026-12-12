@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def test_release_version_matches_metadata_lock_and_cli():
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
     packages = tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))["package"]
-    assert project["version"] == "0.11.0"
+    assert project["version"] == "0.12.0"
     assert [p["version"] for p in packages if p["name"] == "lextide"] == [project["version"]]
     assert __version__ == metadata.version("lextide") == project["version"]
     result = subprocess.run(
