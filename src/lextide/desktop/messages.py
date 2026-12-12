@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 
+from ..longform.storage import SYMLINK_PATH_MESSAGE
 from ..reading import CHINESE_TEXT_MESSAGE, EMPTY_TEXT_MESSAGE
 from .i18n import tr
 from .image_ocr import ERRORS as OCR_ERRORS
@@ -196,6 +197,8 @@ def localize_error(message: str) -> str:
     code, separator, detail = message.partition(": ")
     if not separator or not re.fullmatch(r"[A-Z][A-Z0-9_]+", code):
         return message  # Controller-owned messages already passed through tr().
+    if code == "STORAGE_IO" and detail == SYMLINK_PATH_MESSAGE:
+        return code + ": " + tr(SYMLINK_PATH_MESSAGE)
     if code == "INVALID_INPUT" and detail in (CHINESE_TEXT_MESSAGE, EMPTY_TEXT_MESSAGE):
         return code + ": " + tr(detail)
     # Preserve G5's numeric location and reason without echoing private speech text.

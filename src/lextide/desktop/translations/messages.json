@@ -47,6 +47,7 @@
   "Kokoro synthesis timed out. Completed chunks are kept for recovery.": "Kokoro 合成超时。已完成的合成块会保留以供恢复。",
   "Could not write audio. Check disk space and folder permissions.": "无法写入音频，请检查磁盘空间和文件夹权限。",
   "Could not write output. Check disk space and folder permissions.": "无法写入输出，请检查磁盘空间和文件夹权限。",
+  "The storage path contains a symbolic link. Choose a physical directory, such as /private/tmp on macOS.": "存储路径中含有符号链接。请选择真实的物理目录，例如 macOS 上的 /private/tmp。",
   "Could not safely access task or cache storage. Check paths, disk space and permissions.": "无法安全访问任务或缓存，请检查路径、磁盘空间和权限。",
   "Could not access local files. Check their existence and permissions.": "无法访问本地文件，请检查文件是否存在及其权限。",
   "This task or cache entry is in use. Wait for the other process to finish.": "该任务或缓存正在使用，请等待其他进程完成。",

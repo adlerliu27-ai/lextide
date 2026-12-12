@@ -154,6 +154,71 @@ def test_safe_directory_rejects_ancestor_links_even_before_dotdot(tmp_path):
     assert storage.safe_directory(missing, create=True).is_dir()
 
 
+@pytest.mark.parametrize("linked_dir", ["tasks", "cache"])
+def test_long_rejects_linked_storage_with_private_path_hint(tmp_path, capsys, linked_dir):
+    from lextide.cli import main
+
+    physical = tmp_path / "physical"
+    physical.mkdir()
+    link = tmp_path / "private-alias"
+    link.symlink_to(physical, target_is_directory=True)
+    text = "Read the morning news."
+    args = [
+        "long",
+        "--text",
+        text,
+        "--engine",
+        "kokoro",
+        "--confirm-text",
+        hashlib.sha256(text.encode()).hexdigest(),
+        "--out-dir",
+        str((link if linked_dir == "tasks" else tmp_path) / "tasks"),
+        "--cache-dir",
+        str((link if linked_dir == "cache" else tmp_path) / "cache"),
+    ]
+    assert main(args) == 6
+    error = capsys.readouterr().err
+    assert "STORAGE_IO" in error
+    assert "symbolic link" in error and "physical directory" in error
+    assert "/private/tmp" in error and str(tmp_path) not in error and link.name not in error
+    assert not list(physical.iterdir())
+
+
+def test_physical_task_path_roundtrips_after_alias_rejection(tmp_path):
+    physical = tmp_path / "physical"
+    physical.mkdir()
+    alias = tmp_path / "alias"
+    alias.symlink_to(physical, target_is_directory=True)
+    with pytest.raises(StudioError):
+        storage.safe_directory(alias / ".." / "tasks", create=True)
+    assert not (tmp_path / "tasks").exists()
+    folder = storage.safe_directory(physical / "tasks", create=True)
+    storage.atomic_json(folder / "record.json", {"status": "ready"})
+    assert storage.read_json(folder / "record.json") == {"status": "ready"}
+
+
+@pytest.mark.parametrize("cause", ["permission", "not_directory", "missing"])
+def test_other_storage_failures_do_not_suggest_a_symbolic_link(tmp_path, monkeypatch, cause):
+    target = tmp_path / "private-location"
+    if cause == "not_directory":
+        target.touch()
+    if cause == "permission":
+
+        def denied(*args, **kwargs):
+            raise PermissionError("private-location")
+
+        monkeypatch.setattr(Path, "mkdir", denied)
+    with pytest.raises(StudioError) as caught:
+        if cause == "missing":
+            storage.read_json(target / "record.json")
+        else:
+            storage.safe_directory(target, create=True)
+    assert caught.value.code == "STORAGE_IO" and caught.value.exit_code == 6
+    assert "symbolic link" not in str(caught.value)
+    assert "/private/tmp" not in str(caught.value)
+    assert "private-location" not in str(caught.value)
+
+
 def test_nonblocking_lock_releases_on_exception_and_refuses_symlink(tmp_path):
     lock = tmp_path / "locks" / "run.lock"
     with storage.exclusive_lock(lock):

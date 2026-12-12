@@ -311,6 +311,29 @@ def test_ui_catalog_covers_literal_sources_and_preserves_placeholders():
     assert not missing
 
 
+@pytest.mark.parametrize(
+    ("language", "hint"), [("en", "physical directory"), ("zh_CN", "物理目录")]
+)
+def test_storage_link_hint_is_localized_only_for_known_error(tmp_path, language, hint):
+    from lextide.desktop.messages import localize_error
+    from lextide.errors import StudioError
+    from lextide.longform.storage import safe_directory
+
+    link = tmp_path / "private-alias"
+    link.symlink_to(tmp_path, target_is_directory=True)
+    with pytest.raises(StudioError) as caught:
+        safe_directory(link / "tasks")
+    configure_language(language)
+    try:
+        message = localize_error(f"{caught.value.code}: {caught.value}")
+        assert hint in message and "/private/tmp" in message
+        assert str(tmp_path) not in message
+        unknown = localize_error("STORAGE_IO: private-alias")
+        assert hint not in unknown and "private-alias" not in unknown
+    finally:
+        configure_language("en")
+
+
 def test_dynamic_engine_and_diagnostic_sources_have_chinese_catalog_entries():
     from lextide.desktop import engine_policy, messages
     from lextide.desktop.i18n import TRANSLATIONS

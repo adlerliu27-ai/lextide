@@ -15,6 +15,11 @@ from ..engines.base import SentenceBoundary
 from ..errors import StudioError, ValidationError
 from ..subtitles import prepare_subtitles
 
+SYMLINK_PATH_MESSAGE = (
+    "The storage path contains a symbolic link. "
+    "Choose a physical directory, such as /private/tmp on macOS."
+)
+
 _BLOCK = 1024 * 1024
 _MAX_JSON = 16 * 1024 * 1024
 _MAX_PCM_BYTES = 24_000 * 600 * 2 + 65_536
@@ -62,7 +67,7 @@ def _absolute(path: Path) -> Path:
     # Check before collapsing '..': a symlink component must not disappear.
     for ancestor in reversed((path, *path.parents)):
         if ancestor.is_symlink():
-            raise _io_error()
+            raise StudioError("STORAGE_IO", SYMLINK_PATH_MESSAGE, 6)
     return Path(os.path.abspath(path))
 
 
