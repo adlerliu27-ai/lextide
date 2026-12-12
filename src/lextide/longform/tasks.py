@@ -741,10 +741,7 @@ def _finish_export(
     sentences = {"boundaries": [asdict(b) for b in result.boundaries]}
     _bounded_json(sentences)
     atomic_json(stage / "sentences.json", sentences)
-    atomic_json(stage / "validation.json", {"audio": audio, "subtitles": subtitles})
     config = task_manifest["config"]
-    for name in G3_ARTIFACT_NAMES:
-        _check_file(stage / name, ARTIFACT_LIMITS[name])
     manifest = {
         "schema_version": 3,
         "kind": "longform-export",
@@ -793,10 +790,15 @@ def _finish_export(
             }
             for c in task_manifest["chunks"]
         ],
-        "artifacts": {
-            name: {"sha256": file_sha256(stage / name), "bytes": (stage / name).stat().st_size}
-            for name in G3_ARTIFACT_NAMES
-        },
+    }
+    joins = verify_timeline(manifest, read_json(stage / "plan.json"), sentences["boundaries"])
+    validation = {"audio": audio, "subtitles": subtitles, "joins": joins}
+    atomic_json(stage / "validation.json", validation)
+    for name in G3_ARTIFACT_NAMES:
+        _check_file(stage / name, ARTIFACT_LIMITS[name])
+    manifest["artifacts"] = {
+        name: {"sha256": file_sha256(stage / name), "bytes": (stage / name).stat().st_size}
+        for name in G3_ARTIFACT_NAMES
     }
     _validate_export_identity(manifest)
     if (
@@ -807,7 +809,6 @@ def _finish_export(
         or manifest["artifacts"]["audio.mp3"]["sha256"] != result.audio_sha256
     ):
         raise ValidationError("Staged media or subtitles do not match the verified result.")
-    verify_timeline(manifest, read_json(stage / "plan.json"), sentences["boundaries"])
     _bounded_json(manifest)
     atomic_json(stage / "manifest.json", manifest)
     _fsync_dir(stage)
@@ -910,7 +911,10 @@ def verify_export(path: Path, *, ffmpeg: str | None = None, ffprobe: str | None 
             # Legacy G3 exports were accepted only with exact sample equality.
             raise ValueError
         boundaries = read_json(path / "sentences.json")["boundaries"]
-        verify_timeline(manifest, plan, boundaries)
+        joins = verify_timeline(manifest, plan, boundaries)
+        validation = read_json(path / "validation.json")
+        if not isinstance(validation, dict) or validation.get("joins", joins) != joins:
+            raise ValueError
         expected_srt, coverage = prepare_export_subtitles(
             boundaries,
             audio_duration_ms=audio["duration_ms"],
@@ -924,6 +928,7 @@ def verify_export(path: Path, *, ffmpeg: str | None = None, ffprobe: str | None 
             "text_coverage": coverage["text_coverage"],
             "audio": audio,
             "subtitles": subtitles,
+            "joins": joins,
             "hashes_match": True,
             "network_used": False,
         }

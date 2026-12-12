@@ -17,6 +17,32 @@ _CLAUSE = re.compile(r"[,;:—–，；：]\s+")
 _INLINE = re.compile(r"\[[^\[\]\n]*\]\([^\n()]*\)|`[^`\n]+`|\*\*[^*\n]+\*\*|__[^_\n]+__")
 
 
+_LINKING_WORDS = frozenset(
+    "a an the this that these those my your his her our their to of for near with above "
+    "under in on at from by as and or but dr. mr. mrs. ms. prof.".split()
+)
+_TOKEN = re.compile(r"\S+")
+
+
+def phrase_break(text: str, start: int, end: int, costs: list[int], limit: int) -> int:
+    """Soften a forced mid-sentence cut without stranding a final word or title."""
+    remaining = costs[-1] - costs[end]
+    orphan = remaining <= limit and _TOKEN.fullmatch(text, end)
+    cut = end
+    for token in reversed(list(_TOKEN.finditer(text, start, end))[-4:]):
+        if not orphan and token.group().casefold() not in _LINKING_WORDS:
+            break
+        orphan = False
+        earlier = token.start()
+        # Keep a useful prefix. Never turn the last two requests into three.
+        if costs[earlier] - costs[start] < max(6, limit // 3) or (
+            remaining <= limit < costs[-1] - costs[earlier]
+        ):
+            break
+        cut = earlier
+    return cut
+
+
 class _Line(NamedTuple):
     start: int
     end: int

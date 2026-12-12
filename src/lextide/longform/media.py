@@ -230,13 +230,13 @@ def _derive_chunk_boundaries(
     return derived, corrections
 
 
-def verify_timeline(manifest: dict, plan: dict, boundaries: list) -> None:
+def verify_timeline(manifest: dict, plan: dict, boundaries: list) -> dict:
     """Reconcile saved native chunk timings with the exported sample clock."""
     chunks = manifest["chunks"]
     effective = manifest["effective_settings"]
     pause = manifest["config"]["pause_ms"] * SAMPLE_RATE // 1000
     observed = _boundaries(boundaries)
-    position = cursor = 0
+    position = cursor = within_sentence = max_gap = 0
     if (
         len(chunks) != len(plan["chunks"])
         or effective["chunk_count"] != len(chunks)
@@ -266,6 +266,13 @@ def verify_timeline(manifest: dict, plan: dict, boundaries: list) -> None:
         if index:
             position += pause
         offset = position * _TICKS_PER_SECOND // SAMPLE_RATE
+        if index:
+            # Cue gaps measure subtitle timing, not acoustic silence.
+            previous = observed[cursor - 1]
+            gap = offset + derived[0].offset_ticks - previous.offset_ticks - previous.duration_ticks
+            max_gap = max(max_gap, gap)
+            if plan["chunks"][index - 1]["segment_ids"][-1] == planned["segment_ids"][0]:
+                within_sentence += 1
         for cue in derived:
             expected = SentenceBoundary(offset + cue.offset_ticks, cue.duration_ticks, cue.text)
             if cursor >= len(observed) or observed[cursor] != expected:
@@ -274,6 +281,12 @@ def verify_timeline(manifest: dict, plan: dict, boundaries: list) -> None:
         position += count
     if cursor != len(observed) or position != effective["samples"]:
         raise ValidationError("Unexpected global cue or sample count.")
+    return {
+        "count": max(0, len(chunks) - 1),
+        "within_sentence": within_sentence,
+        "extra_pause_ms": manifest["config"]["pause_ms"],
+        "maximum_cue_gap_ms": max_gap / 10000,
+    }
 
 
 def _copy_new(source: Path, destination: Path) -> None:

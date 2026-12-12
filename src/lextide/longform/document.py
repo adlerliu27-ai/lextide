@@ -15,7 +15,7 @@ from pathlib import Path
 
 from ..errors import InputError
 from ..text import PreparedText
-from .semantic import semantic_breaks
+from .semantic import phrase_break, semantic_breaks
 
 TEXT_RULE_VERSION = "minimal-whitespace-linear-v1"
 LEGACY_RULE_VERSION = "english-document-chunks-v1"
@@ -261,7 +261,10 @@ def chunk_document(
                 candidates.append(boundaries[index])
         space_index = bisect_left(space_starts, hard_end) - 1
         if space_index >= 0:
-            candidates.append(min(spaces[space_index].end(), hard_end))
+            split = min(spaces[space_index].end(), hard_end)
+            if blocked is not None and start < split < len(text) and not blocked[split]:
+                candidates.append(phrase_break(text, start, split, costs, max_bytes))
+            candidates.append(split)
         if blocked is not None:
             if space_index >= 0:
                 candidates.append(space_starts[space_index])
