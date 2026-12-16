@@ -57,6 +57,15 @@ def venv_python_relpath() -> Path:
     return Path("offline-runtime/.venv/bin/python")
 
 
+def subprocess_popen_kwargs() -> dict[str, int]:
+    """Prevent child CLI tools from opening console windows when parent is WINDOWS_GUI."""
+    if IS_WINDOWS:
+        import subprocess
+
+        return {"creationflags": subprocess.CREATE_NO_WINDOW}
+    return {}
+
+
 def media_tool_candidates(name: str, *, which_fn=None) -> list[str | None]:
     import shutil
 

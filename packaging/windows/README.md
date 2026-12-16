@@ -34,7 +34,7 @@ if ($LASTEXITCODE) { throw "Build or smoke test failed" }
 Get-FileHash -Algorithm SHA256 (Join-Path $out "Lextide-*-Windows-x64-portable.zip")
 ```
 
-The onedir build embeds Win32 PE version metadata and `Lextide.ico`, uses `console=True` with `hide_console="hide-early"` so Explorer double-clicks open cleanly without a console flash while `--cli`, `--desktop-worker` and `--supervise` retain UTF-8 stdio, stages third-party notices and `Read Me/` bilingual installation instructions, and smoke-tests `--cli --version`, `--cli engines`, `--cli preview` and `--desktop-worker` in an isolated `%LOCALAPPDATA%` sandbox.
+The onedir build embeds Win32 PE version metadata and `Lextide.ico`, uses `console=False` (`WINDOWS_GUI` subsystem) with `CREATE_NO_WINDOW` child tool execution so Windows 11 Explorer / ConPTY never opens a black Windows Terminal window while piped `--cli`, `--desktop-worker` and `--supervise` invocations retain UTF-8 stdio, stages third-party notices and `Read Me/` bilingual installation instructions, and smoke-tests `--cli --version`, `--cli engines`, `--cli preview` and `--desktop-worker` in an isolated `%LOCALAPPDATA%` sandbox.
 
 ## External dependencies on Windows
 

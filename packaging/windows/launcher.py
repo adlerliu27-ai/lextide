@@ -19,16 +19,29 @@ def gui_args(args):
     return ["gui", *args]
 
 
-def _configure_utf8_stdio():
+def _configure_utf8_stdio(*, cli_mode: bool = False):
     os.environ["PYTHONUTF8"] = "1"
+    os.environ.setdefault("QT_LOGGING_RULES", "qt.multimedia.ffmpeg.info=false")
+    if cli_mode and sys.stdout is None and sys.platform == "win32":
+        import contextlib
+        import ctypes
+
+        with contextlib.suppress(OSError, AttributeError):
+            if ctypes.windll.kernel32.AttachConsole(-1):
+                sys.stdout = open("CONOUT$", "w", encoding="utf-8", errors="replace")
+                sys.stderr = open("CONOUT$", "w", encoding="utf-8", errors="replace")
     for name in ("stdout", "stderr"):
         stream = getattr(sys, name, None)
-        if hasattr(stream, "reconfigure"):
+        if stream is None:
+            setattr(sys, name, open(os.devnull, "w", encoding="utf-8"))
+        elif hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")
+    if getattr(sys, "stdin", None) is None:
+        sys.stdin = open(os.devnull, encoding="utf-8")
 
 
 def main(args):
-    _configure_utf8_stdio()
+    _configure_utf8_stdio(cli_mode=(args[:1] == ["--cli"]))
     if args[:1] == ["--supervise"]:
         from lextide.longform.process import main as supervisor
 

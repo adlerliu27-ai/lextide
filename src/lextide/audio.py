@@ -15,7 +15,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from ._platform import media_tool_candidates
+from ._platform import media_tool_candidates, subprocess_popen_kwargs
 from .errors import StudioError, ValidationError
 
 MAX_INPUT_BYTES = 32 * 1024 * 1024
@@ -208,6 +208,7 @@ def _run(command: list[str], *, timeout: int, capture_output: bool = False) -> b
             stderr=subprocess.DEVNULL,
             timeout=timeout,
             check=False,
+            **subprocess_popen_kwargs(),
         )
     except subprocess.TimeoutExpired:
         raise ValidationError("Local audio verification timed out.") from None

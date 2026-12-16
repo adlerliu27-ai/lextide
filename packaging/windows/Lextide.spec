@@ -115,15 +115,16 @@ def keep(row):
 a.datas = [row for row in a.datas if keep(row)]
 a.binaries = [row for row in a.binaries if keep(row)]
 pyz = PYZ(a.pure)
-# Desktop workers send JSON on stdout. Windowed mode would remove this channel.
+# Use WINDOWS_GUI subsystem (console=False) so Windows 11 Explorer / ConPTY never
+# opens a Windows Terminal window; QProcess and subprocess pipes still attach valid
+# STD_OUTPUT_HANDLE descriptors for --desktop-worker and --cli.
 exe = EXE(
     pyz,
     a.scripts,
     [],
     exclude_binaries=True,
     name="Lextide",
-    console=True,
-    hide_console="hide-early",
+    console=False,
     debug=False,
     strip=False,
     upx=False,

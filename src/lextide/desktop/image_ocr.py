@@ -12,7 +12,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from .._platform import kill_process_tree, tesseract_candidates
+from .._platform import kill_process_tree, subprocess_popen_kwargs, tesseract_candidates
 from ..errors import StudioError
 from ..longform.document import MAX_DOCUMENT_BYTES
 from ..reading import contains_chinese
@@ -129,6 +129,7 @@ async def _run(args: list[str], timeout: float, limit: int) -> tuple[int, str]:
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.DEVNULL,
             env=external_runtime_environment() if use_external_env else None,
+            **subprocess_popen_kwargs(),
         )
     except OSError:
         raise _error("OCR_UNAVAILABLE") from None

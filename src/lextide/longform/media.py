@@ -15,7 +15,7 @@ from dataclasses import asdict
 from importlib.metadata import version
 from pathlib import Path
 
-from .._platform import is_link_or_junction, open_regular_readonly
+from .._platform import is_link_or_junction, open_regular_readonly, subprocess_popen_kwargs
 from ..audio import resolve_media_tools, validate_audio
 from ..config import Settings
 from ..engines.base import EngineResult, SentenceBoundary
@@ -319,6 +319,7 @@ def _decoder_version(ffmpeg: str) -> str:
             stderr=subprocess.DEVNULL,
             timeout=5,
             check=False,
+            **subprocess_popen_kwargs(),
         )
         first_line = result.stdout.decode("utf-8", errors="strict").splitlines()[0]
         if result.returncode or not first_line.startswith("ffmpeg version "):

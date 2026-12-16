@@ -13,7 +13,7 @@ import tempfile
 import wave
 from pathlib import Path
 
-from .._platform import venv_python_relpath
+from .._platform import subprocess_popen_kwargs, venv_python_relpath
 from ..audio import resolve_media_tools
 from ..config import MAX_AUDIO_BYTES, Settings
 from ..errors import InputError, StudioError, ValidationError
@@ -177,6 +177,7 @@ class KokoroEngine:
                 stderr=subprocess.DEVNULL,
                 timeout=5,
                 check=False,
+                **subprocess_popen_kwargs(),
             )
             if completed.returncode or len(completed.stdout) > 8192:
                 return {"ready": False}
@@ -228,6 +229,7 @@ class KokoroEngine:
             stdin=asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.DEVNULL,
             stderr=asyncio.subprocess.DEVNULL,
+            **subprocess_popen_kwargs(),
         )
         try:
             return await process.wait()

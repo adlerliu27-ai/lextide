@@ -16,6 +16,7 @@ import subprocess
 import sys
 import threading
 
+from .._platform import subprocess_popen_kwargs
 from ..runtime import is_frozen
 
 
@@ -36,6 +37,7 @@ async def run_supervised(arguments: list[str], *, env: dict | None = None) -> in
         stdin=asyncio.subprocess.PIPE,
         stdout=asyncio.subprocess.DEVNULL,
         stderr=asyncio.subprocess.DEVNULL,
+        **subprocess_popen_kwargs(),
     )
     try:
         return await process.wait()
@@ -212,7 +214,7 @@ def _main_windows(parent_pid: int, command: list[str]) -> int:
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
-                creationflags=subprocess.CREATE_NEW_PROCESS_GROUP,
+                creationflags=subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW,
             )
         except OSError:
             return 2
