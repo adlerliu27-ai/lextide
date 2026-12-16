@@ -10,6 +10,7 @@ import stat
 import sys
 from pathlib import Path
 
+from .._platform import open_regular_readonly
 from ..errors import InputError, StudioError
 from .service import dispatch
 
@@ -17,7 +18,7 @@ MAX_REQUEST_BYTES = 4 * 1024 * 1024
 
 
 def read_request(path: Path) -> dict:
-    descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    descriptor = open_regular_readonly(path)
     with os.fdopen(descriptor, "rb") as stream:
         info = os.fstat(stream.fileno())
         if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_REQUEST_BYTES:
@@ -56,7 +57,15 @@ def emit(event: dict) -> None:
     print(json.dumps(event, ensure_ascii=False, allow_nan=False), flush=True)
 
 
-async def _execute(request: dict) -> dict:
+async def _watch_cancel_file(cancel_path: Path, target_task: asyncio.Task) -> None:
+    while not target_task.done():
+        if cancel_path.exists():
+            target_task.cancel()
+            return
+        await asyncio.sleep(0.05)
+
+
+async def _execute(request: dict, cancel_path: Path | None = None) -> dict:
     current = asyncio.current_task()
     loop = asyncio.get_running_loop()
     installed = []
@@ -66,22 +75,37 @@ async def _execute(request: dict) -> dict:
             installed.append(signum)
         except (NotImplementedError, RuntimeError):
             pass
+    prev_break = None
+    if sys.platform == "win32" and hasattr(signal, "SIGBREAK"):
+        prev_break = signal.signal(
+            signal.SIGBREAK, lambda *_: loop.call_soon_threadsafe(current.cancel)
+        )
+    watcher = None
+    if sys.platform == "win32" and cancel_path is not None and current is not None:
+        watcher = asyncio.create_task(_watch_cancel_file(cancel_path, current))
     try:
         return await dispatch(request, emit)
     finally:
+        if watcher is not None:
+            watcher.cancel()
+        if prev_break is not None and hasattr(signal, "SIGBREAK"):
+            signal.signal(signal.SIGBREAK, prev_break)
         for signum in installed:
             loop.remove_signal_handler(signum)
 
 
 def main(argv: list[str] | None = None) -> int:
+    if sys.platform == "win32" and hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", newline="\n")
     argv = sys.argv[1:] if argv is None else argv
     try:
         if len(argv) != 1:
             raise InputError("Pass one private JSON request file.")
-        request = read_request(Path(argv[0]))
+        request_path = Path(argv[0])
+        request = read_request(request_path)
         if request.get("command") == "import":
             _limit_import()
-        result = asyncio.run(_execute(request))
+        result = asyncio.run(_execute(request, request_path.with_suffix(".cancel")))
         emit({"event": "result", "command": request.get("command"), "data": result})
         return 0
     except StudioError as exc:

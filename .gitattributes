@@ -1,0 +1,14 @@
+# Enforce LF line endings across macOS and Windows checkouts for reproducible SHA-256 hashes.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ico binary
+*.icns binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.qm binary
+*.mp3 binary
+*.wav binary
+*.onnx binary
+*.bin binary

@@ -1,0 +1,24 @@
+Lextide 0.12.0  /  Windows 11 x64  /  未签名可移植内部测试版
+UNSIGNED_DEVELOPMENT_ONLY
+NOT_AUTHENTICODE_SIGNED
+
+仅供内部测试。此包要求 64 位 Windows 11（或 Windows 10 22H2 及更新版本）。
+首次启动可能触发 Microsoft Defender SmartScreen 提示，因为此开发构建未附加商业
+Authenticode 代码签名。单独一份校验和无法证明发布者身份。
+
+1. 确认来源可信。在下载目录打开 Windows PowerShell，执行：
+     Get-FileHash -Algorithm SHA256 Lextide-0.12.0-Windows-x64-portable.zip
+   与可信渠道给出的完整 SHA-256 逐位比对，不一致时立即停止。
+2. 将压缩包完整解压至全新的用户可写目录（例如 %LOCALAPPDATA%\Programs\Lextide），
+   务必保持 Lextide.exe 与 _internal 目录位于同一层级。阅读 Read Me 与 licenses
+   目录中的许可声明与构建信息。
+3. 运行 Lextide.exe。如果系统提示无法验证发布者，先取消并重新核对来源。仅在你
+   完全信任该副本且设备策略允许时，可点击“更多信息”后选择“仍要运行”。请勿关闭
+   Microsoft Defender 或系统安全防护；若提示已损坏、被篡改或含恶意软件，请立即停止。
+4. 音频导出与校验需在“设置”中配置外部 FFmpeg 与 ffprobe（或加入 PATH），Qt 播放库
+   不自带这两个命令行工具。本地图片 OCR 使用本机 Tesseract（需包含 eng 与 chi_sim
+   语言包），采用识别结果前请先核对。Kokoro 离线语音需另备独立 Python 3.13 运行环境、
+   模型与音色。Edge 仅在你每次明确授权后在线发送审核正文。
+
+卸载时请先退出 Lextide 及其后台进程，只删除解压出的程序目录；%LOCALAPPDATA%\Lextide
+下的设置、模型、分块缓存以及自行选择的任务和音频输出目录会保留，请按需单独备份。

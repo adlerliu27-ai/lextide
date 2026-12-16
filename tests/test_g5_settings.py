@@ -1,7 +1,6 @@
 """G5 external dependencies: persisted paths and offline first-launch guidance."""
 
 import json
-from pathlib import Path
 
 import pytest
 
@@ -117,10 +116,10 @@ def test_media_path_edit_invalidates_pending_click_and_stale_capabilities(
     assert w.generate_button.isEnabled()  # Only a fresh click can approve the new runtime.
 
 
-def test_explicit_paths_propagate_to_synthesis_request(desktop, monkeypatch):
+def test_explicit_paths_propagate_to_synthesis_request(desktop, monkeypatch, tmp_path):
     w, c, calls = desktop
     for key in ("model_dir", "offline_python", "ffmpeg", "ffprobe"):
-        getattr(w, f"{key}_edit").setText(f"/local/{key}")
+        getattr(w, f"{key}_edit").setText(str(tmp_path / key))
     approve(w, c)
     confirmations = []
     monkeypatch.setattr(
@@ -140,14 +139,14 @@ def test_explicit_paths_propagate_to_synthesis_request(desktop, monkeypatch):
     assert confirmations == [(w, preview["text"], requests[0]["settings"], preview["sha256"])]
     assert service._authorize(requests[0], preview["text"], "edge-tts") is True
     assert requests[0]["runtime"] == {
-        "model_dir": "/local/model_dir",
-        "offline_python": "/local/offline_python",
-        "ffmpeg": "/local/ffmpeg",
-        "ffprobe": "/local/ffprobe",
+        "model_dir": str(tmp_path / "model_dir"),
+        "offline_python": str(tmp_path / "offline_python"),
+        "ffmpeg": str(tmp_path / "ffmpeg"),
+        "ffprobe": str(tmp_path / "ffprobe"),
     }
     assert service._runtime(requests[0]) == {
         **requests[0]["runtime"],
-        "model_dir": Path("/local/model_dir"),
+        "model_dir": tmp_path / "model_dir",
     }
 
 
@@ -183,12 +182,17 @@ def test_discovery_is_delegated_and_stale_response_is_ignored(desktop, monkeypat
 def test_missing_media_tool_is_individual_and_disables_engine_availability(
     monkeypatch, tmp_path, missing
 ):
+    import sys
+
     runtime = {}
     for name in ("ffmpeg", "ffprobe"):
-        path = tmp_path / name
+        path = tmp_path / (f"{name}.cmd" if sys.platform == "win32" else name)
         if name != missing:
-            path.write_text("#!/bin/sh\nexit 0\n")
-            path.chmod(0o700)
+            if sys.platform == "win32":
+                path.write_text("@echo off\r\nexit /b 0\r\n", encoding="utf-8")
+            else:
+                path.write_text("#!/bin/sh\nexit 0\n")
+                path.chmod(0o700)
         runtime[name] = str(path)
     monkeypatch.setattr(
         service.KokoroEngine,

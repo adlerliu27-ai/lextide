@@ -14,6 +14,7 @@ from collections import Counter
 from pathlib import Path, PurePosixPath
 
 ROOT_FILES = {
+    ".gitattributes",
     ".gitignore",
     ".python-version",
     "README.md",
@@ -158,8 +159,12 @@ def _excluded_reason(name: str) -> str | None:
     ):
         return "non_source_or_user_material"
     # Preserve complete upstream license texts even when their suffix is unusual.
-    license_text = path.parts[:3] == ("packaging", "macos", "licenses") and path.name.startswith(
-        ("LICENSE", "COPYING", "NOTICE")
+    license_text = (
+        len(path.parts) >= 3
+        and path.parts[0] == "packaging"
+        and path.parts[1] in {"macos", "windows"}
+        and path.parts[2] == "licenses"
+        and path.name.startswith(("LICENSE", "COPYING", "NOTICE"))
     )
     if path.suffix.lower() not in SOURCE_SUFFIXES and not license_text:
         return "non_source_or_user_material"
@@ -168,13 +173,16 @@ def _excluded_reason(name: str) -> str | None:
 
 def _read_regular(repo: Path, name: str) -> bytes:
     source = repo / name
+    is_junc = hasattr(source, "is_junction") and source.is_junction()
     if (
         source.is_symlink()
+        or is_junc
         or source.resolve() != source
         or not stat.S_ISREG(source.lstat().st_mode)
     ):
         raise SnapshotError("Tracked symlinks and non-regular files are not exportable.")
-    descriptor = os.open(source, os.O_RDONLY | os.O_NOFOLLOW)
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
+    descriptor = os.open(source, flags)
     with os.fdopen(descriptor, "rb") as stream:
         if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
             raise SnapshotError("A tracked file changed type during export.")
@@ -188,7 +196,8 @@ def prepare_snapshot(repo: Path, output: Path, *, allow_dirty: bool = False) -> 
     """Copy allowlisted tracked files. The resulting candidate is always BLOCKED."""
     repo = repo.resolve()
     output = output.absolute()
-    if output.exists() or output.is_symlink():
+    is_junc = hasattr(output, "is_junction") and output.is_junction()
+    if output.exists() or output.is_symlink() or is_junc:
         raise SnapshotError("Output already exists; choose a new directory.")
     output = output.resolve()
     if output.is_relative_to(repo):

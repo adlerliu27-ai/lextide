@@ -16,6 +16,7 @@ from collections.abc import Callable
 from dataclasses import asdict
 from pathlib import Path
 
+from .._platform import open_exclusive_write, open_regular_readonly
 from ..audio import _executable
 from ..config import Settings
 from ..engines.edge import EdgeEngine
@@ -129,7 +130,7 @@ def _authorize(request: dict, text: str, engine: str) -> bool:
 
 
 def _read_text(path: Path) -> str:
-    descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    descriptor = open_regular_readonly(path)
     with os.fdopen(descriptor, "rb") as stream:
         info = os.fstat(stream.fileno())
         if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_DOCUMENT_BYTES:
@@ -400,8 +401,8 @@ async def start(request: dict, emit: EventSink) -> dict:
         audio_filter=audio_filter,
         pause_ms=pause_ms,
     )
-    descriptor = os.open(task / "source-extracted.txt", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+    descriptor = open_exclusive_write(task / "source-extracted.txt", 0o600)
+    with os.fdopen(descriptor, "w", encoding="utf-8", newline="") as stream:
         stream.write(original)
         stream.flush()
         os.fsync(stream.fileno())

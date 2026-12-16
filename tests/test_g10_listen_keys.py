@@ -28,6 +28,7 @@ from lextide.desktop.window import MainWindow
 def desktop(request, monkeypatch):
     configure_language(request.param)
     app = QApplication.instance() or QApplication([])
+    app.setEffectEnabled(Qt.UIEffect.UI_AnimateCombo, False)
     app.setQuitOnLastWindowClosed(False)
     w = MainWindow()
     player = LocalPlayer(w)

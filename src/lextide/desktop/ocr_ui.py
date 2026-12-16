@@ -1,5 +1,7 @@
 """Local options and explicit review for a partial image recognition result."""
 
+import sys
+
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QDialogButtonBox,
@@ -43,7 +45,12 @@ def choose_image_ocr(
     layout.addWidget(title)
     layout.addWidget(
         _notice(
-            "Recognition runs on this Mac. The image and its text stay on this device.",
+            "Recognition runs on this Mac. The image and its text stay on this device."
+            if sys.platform == "darwin"
+            else (
+                "Recognition runs locally on this computer. "
+                "The image and its text stay on this device."
+            ),
             "OcrLocalNotice",
         )
     )
@@ -66,13 +73,18 @@ def choose_image_ocr(
     fields.addRow(tr("Text in the image"), language)
     provider = QComboBox()
     provider.addItem("Tesseract", "tesseract")
-    provider.addItem("Apple Vision", "apple-vision")
+    if sys.platform == "darwin":
+        provider.addItem("Apple Vision", "apple-vision")
     provider.setFixedWidth(230)
     provider.setAccessibleName(tr("Recognition engine"))
     fields.addRow(tr("Recognition engine"), provider)
     if previous_options:
-        language.setCurrentIndex(language.findData(previous_options["language"]))
-        provider.setCurrentIndex(provider.findData(previous_options["provider"]))
+        lang_index = language.findData(previous_options["language"])
+        if lang_index >= 0:
+            language.setCurrentIndex(lang_index)
+        prov_index = provider.findData(previous_options["provider"])
+        if prov_index >= 0:
+            provider.setCurrentIndex(prov_index)
     layout.addLayout(fields)
     buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Cancel)
     buttons.button(QDialogButtonBox.StandardButton.Cancel).setText(tr("Cancel"))

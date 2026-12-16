@@ -60,7 +60,9 @@ def test_preview_matches_exact_g3_cleanup_and_plan(payload):
     assert result["audio_filter"] == "on" and result["pause_ms"] == 0
 
 
-@pytest.mark.parametrize("text", ["", "你好", "A" * (1024 * 1024 + 1)])
+@pytest.mark.parametrize(
+    "text", ["", "你好", "A" * (1024 * 1024 + 1)], ids=["empty", "chinese", "oversize"]
+)
 def test_preview_preserves_core_input_limits(payload, text):
     payload["text"] = text
     with pytest.raises(InputError):
@@ -320,10 +322,11 @@ def test_verify_never_offers_incomplete_task(payload, mocked_runner, monkeypatch
 def test_worker_rejects_nonprivate_oversize_and_symlink_request(tmp_path):
     path = tmp_path / "payload.json"
     path.write_text("{}")
-    path.chmod(0o644)
-    with pytest.raises(InputError, match="private"):
-        worker.read_request(path)
-    path.chmod(0o600)
+    if os.name == "posix":
+        path.chmod(0o644)
+        with pytest.raises(InputError, match="private"):
+            worker.read_request(path)
+        path.chmod(0o600)
     assert worker.read_request(path) == {}
     link = tmp_path / "link.json"
     link.symlink_to(path)
@@ -371,7 +374,7 @@ def test_real_worker_process_preview_protocol(tmp_path):
 @pytest.mark.parametrize("contents,successful", [("English input.\n", True), ("", False)])
 def test_real_import_worker_limits_and_safe_parser_errors(tmp_path, contents, successful):
     document = tmp_path / "document.txt"
-    document.write_text(contents)
+    document.write_text(contents, newline="")
     path = tmp_path / "import.json"
     path.write_text(json.dumps({"command": "import", "path": str(document)}))
     path.chmod(0o600)
@@ -465,9 +468,53 @@ raise SystemExit(worker.main())
         text=True,
         env={**os.environ, "PYTHONPATH": str(Path(__file__).parents[1] / "src")},
     )
+    events = []
+    if sys.platform == "win32":
+        import queue
+        import threading
+
+        lines_q: queue.Queue[str | None] = queue.Queue()
+        threading.Thread(
+            target=lambda: [lines_q.put(ln) for ln in iter(process.stdout.readline, "")]
+            or lines_q.put(None),
+            daemon=True,
+        ).start()
+        try:
+            deadline = time.monotonic() + 10
+            while time.monotonic() < deadline:
+                try:
+                    line = lines_q.get(timeout=0.2)
+                except queue.Empty:
+                    if process.poll() is not None:
+                        break
+                    continue
+                if line is None:
+                    break
+                event = json.loads(line)
+                events.append(event)
+                if event.get("status") == "synthesizing":
+                    break
+            assert any(event.get("status") == "synthesizing" for event in events), events
+            path.with_suffix(".cancel").write_bytes(b"1")
+            process.wait(timeout=10)
+            while not lines_q.empty():
+                rem = lines_q.get_nowait()
+                if rem:
+                    events.append(json.loads(rem))
+            error = process.stderr.read()
+            assert process.returncode == 0, error
+            result = next(event["data"] for event in events if event["event"] == "result")
+            assert result["status"] == "paused"
+            assert tasks.task_status(Path(result["task_path"]))["status"] == "paused"
+            assert result["completed_chunks"] == 0
+        finally:
+            path.with_suffix(".cancel").unlink(missing_ok=True)
+            if process.poll() is None:
+                process.kill()
+                process.communicate(timeout=5)
+        return
     selector = selectors.DefaultSelector()
     selector.register(process.stdout, selectors.EVENT_READ)
-    events = []
     try:
         deadline = time.monotonic() + 10
         while time.monotonic() < deadline:

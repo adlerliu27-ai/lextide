@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 from dataclasses import FrozenInstanceError
 
 import pytest
@@ -129,7 +130,8 @@ def test_save_load_records_hashes_timing_and_partial_manual_edit(store, source):
     assert updated.texts == TEXTS
     assert updated.revision != first.revision
     assert store.load(source) == updated
-    assert path.stat().st_mode & 0o777 == 0o600
+    if os.name == "posix":
+        assert path.stat().st_mode & 0o777 == 0o600
 
 
 @pytest.mark.parametrize("encoding", ["utf-8", "utf-8-sig"])

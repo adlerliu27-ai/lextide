@@ -17,6 +17,7 @@ PDF reads the text layer in page order; visual column order is not guaranteed.
 from __future__ import annotations
 
 import codecs
+import errno
 import hashlib
 import io
 import logging
@@ -29,6 +30,7 @@ from collections import Counter
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
+from .._platform import open_regular_readonly
 from ..longform.document import MAX_DOCUMENT_BYTES
 
 # Conservative first-release limits, independent of the source's claimed sizes.
@@ -102,10 +104,10 @@ class _TextParts:
 
 
 def _read_source(path: Path) -> bytes:
-    # O_NONBLOCK prevents a path replaced with a FIFO from blocking on open.
+    # open_regular_readonly uses O_NONBLOCK on POSIX and binary disk-only handles on Windows.
     descriptor = None
     try:
-        descriptor = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+        descriptor = open_regular_readonly(path)
         info = os.fstat(descriptor)
         if not stat.S_ISREG(info.st_mode):
             raise DocumentImportError("请选择本地普通文件，不能导入目录或设备。")
@@ -115,7 +117,9 @@ def _read_source(path: Path) -> bytes:
         descriptor = None  # source now owns and closes the file descriptor.
         with source:
             data = source.read(MAX_SOURCE_BYTES + 1)
-    except OSError:
+    except OSError as exc:
+        if exc.errno in (errno.EISDIR, errno.EINVAL):
+            raise DocumentImportError("请选择本地普通文件，不能导入目录或设备。") from None
         raise DocumentImportError("无法读取文件；请检查文件是否存在以及读取权限。") from None
     finally:
         if descriptor is not None:

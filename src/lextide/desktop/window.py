@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .._platform import IS_WINDOWS, set_windows_dark_titlebar
 from .bilingual_ui import CHINESE_ROLE, TranscriptDelegate
 from .i18n import current_language, tr
 from .localized import (
@@ -303,7 +304,11 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.breadcrumb_label)
         layout.addStretch()
         self.import_button = self._add_icon(button("Import file"), "upload")
-        self.import_button.setToolTip(tr("Import a document or image (⌘O)."))
+        self.import_button.setToolTip(
+            tr("Import a document or image (Ctrl+O).")
+            if IS_WINDOWS
+            else tr("Import a document or image (⌘O).")
+        )
         self.new_project_button = self._add_icon(button("New session"), "plus")
         layout.addWidget(self.import_button)
         layout.addWidget(self.new_project_button)
@@ -377,7 +382,11 @@ class MainWindow(QMainWindow):
         self.title_edit.setPlaceholderText(tr("Session title (optional)"))
         self.title_edit.setAccessibleName(tr("Session title"))
         self.paste_source_button = self._add_icon(button("Paste"), "clipboard")
-        self.paste_source_button.setToolTip(tr("Paste text or a screenshot (⌘V)."))
+        self.paste_source_button.setToolTip(
+            tr("Paste text or a screenshot (Ctrl+V).")
+            if IS_WINDOWS
+            else tr("Paste text or a screenshot (⌘V).")
+        )
         self.encoding_combo = QComboBox()
         self.encoding_combo.addItem(tr("Auto encoding"), None)
         for encoding in (
@@ -469,7 +478,9 @@ class MainWindow(QMainWindow):
         self.source_edit.setObjectName("OriginalText")
         self.source_edit.setReadOnly(True)
         self.source_edit.setPlaceholderText(
-            tr("Paste text or a screenshot (⌘V), or import a file (⌘O).")
+            tr("Paste text or a screenshot (Ctrl+V), or import a file (Ctrl+O).")
+            if IS_WINDOWS
+            else tr("Paste text or a screenshot (⌘V), or import a file (⌘O).")
         )
         self.source_edit.setMinimumHeight(110)
         self.source_edit.setAccessibleName(tr("Original source text, read only"))
@@ -1185,12 +1196,22 @@ class MainWindow(QMainWindow):
         )
         self.library_table.setColumnHidden(4, event.size().width() < 1040)
 
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        if IS_WINDOWS:
+            set_windows_dark_titlebar(
+                int(self.winId()), dark=resolved_theme(self._theme_preference) == "dark"
+            )
+
     def set_theme(self, preference: str = "system") -> None:
         self._theme_preference = (
             preference if preference in {"system", "light", "dark"} else "system"
         )
         self._colors = apply_theme(self._theme_preference)
-        self.overview_view.set_dark(resolved_theme(self._theme_preference) == "dark")
+        dark = resolved_theme(self._theme_preference) == "dark"
+        self.overview_view.set_dark(dark)
+        if IS_WINDOWS and self.testAttribute(Qt.WidgetAttribute.WA_WState_Created):
+            set_windows_dark_titlebar(int(self.winId()), dark=dark)
         # Hidden Qt layouts defer geometry until first shown. Compute the tray's
         # intrinsic size with the actual theme so its initial rows match their controls.
         if self.studio_options.isHidden():

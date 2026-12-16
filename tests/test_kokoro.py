@@ -97,8 +97,9 @@ def test_worker_contract_actual_sample_timing_and_private_cleanup(
         calls.append(arguments)
         if "lextide.engines.kokoro_worker" in arguments:
             path = Path(arguments[-1])
-            assert path.stat().st_mode & 0o777 == 0o600
-            assert path.parent.stat().st_mode & 0o777 == 0o700
+            if os.name == "posix":
+                assert path.stat().st_mode & 0o777 == 0o600
+                assert path.parent.stat().st_mode & 0o777 == 0o700
             request = json.loads(path.read_text())
             assert request["sentences"] == ["Use &amp; literally. ", '"Next!"']
             assert request["voice"] == "af_heart"
@@ -213,8 +214,10 @@ def test_default_runtime_and_override_are_explicit(monkeypatch):
     monkeypatch.setattr(adapter.shutil, "which", which)
     monkeypatch.delenv("LEXTIDE_OFFLINE_PYTHON", raising=False)
     KokoroEngine()._python()
+    from lextide._platform import venv_python_relpath
+
     checkout = Path(__file__).resolve().parents[1]
-    assert Path(seen[-1]) == checkout / "offline-runtime/.venv/bin/python"
+    assert Path(seen[-1]) == checkout / venv_python_relpath()
     monkeypatch.setenv("LEXTIDE_OFFLINE_PYTHON", "/runtime/from-environment")
     KokoroEngine()._python()
     assert seen[-1] == "/runtime/from-environment"

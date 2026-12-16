@@ -1,7 +1,6 @@
 """Pinned, explicitly installed model assets; no download happens during discovery."""
 
 import contextlib
-import fcntl
 import hashlib
 import http.client
 import json
@@ -18,6 +17,13 @@ from pathlib import Path
 
 import certifi
 
+from ._platform import (
+    default_models_dir,
+    is_link_or_junction,
+    open_lock_file,
+    sync_directory,
+    try_flock,
+)
 from .errors import StudioError, ValidationError
 from .model_catalog import MODEL
 
@@ -28,11 +34,7 @@ _LOCK_TIMEOUT = 10
 
 def default_model_dir() -> Path:
     value = os.environ.get("LEXTIDE_MODEL_DIR")
-    return (
-        Path(value).expanduser()
-        if value
-        else Path.home() / "Library/Application Support/Lextide/models"
-    )
+    return Path(value).expanduser() if value else default_models_dir()
 
 
 def _io_error() -> StudioError:
@@ -83,13 +85,13 @@ def _paths(root: Path) -> tuple[Path, Path, Path]:
     _identity()
     root = Path(os.path.abspath(Path(root).expanduser()))
     for ancestor in (root, *root.parents):
-        if ancestor.is_symlink():
+        if is_link_or_junction(ancestor):
             raise _io_error()
     return root, root / MODEL.model_id, root / f".{MODEL.model_id}.staging"
 
 
 def _safe_path(path: Path, *, directory: bool = False) -> None:
-    if path.is_symlink():
+    if is_link_or_junction(path):
         raise _io_error()
     if path.exists() and (not path.is_dir() if directory else not path.is_file()):
         raise _io_error()
@@ -130,7 +132,7 @@ def _read_identity(path: Path) -> bool:
 
 def _write_json(path: Path, value: dict) -> None:
     _safe_path(path)
-    with path.open("w", encoding="utf-8") as stream:
+    with path.open("w", encoding="utf-8", newline="") as stream:
         json.dump(value, stream, ensure_ascii=False, indent=2)
         stream.write("\n")
         stream.flush()
@@ -146,19 +148,17 @@ def _locked(root: Path, *, exclusive: bool):
         raise _missing()
     lock = root / f".{MODEL.model_id}.lock"
     _safe_path(lock)
-    flags = os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW
     try:
-        descriptor = os.open(lock, flags, 0o600)
+        descriptor = open_lock_file(lock)
     except OSError:
         raise _io_error() from None
     try:
         if not stat.S_ISREG(os.fstat(descriptor).st_mode):
             raise _io_error()
-        operation = (fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH) | fcntl.LOCK_NB
         deadline = time.monotonic() + _LOCK_TIMEOUT
         while True:
             try:
-                fcntl.flock(descriptor, operation)
+                try_flock(descriptor, exclusive=exclusive)
                 break
             except BlockingIOError:
                 if not exclusive:
@@ -225,7 +225,7 @@ def model_status(root: Path, *, verify: bool = False) -> dict:
     root, destination, staging = _paths(root)
     try:
         _safe_path(root, directory=True)
-        installed = destination.exists() or destination.is_symlink()
+        installed = destination.exists() or is_link_or_junction(destination)
         valid = None if installed else False
         error = None
         if installed and verify:
@@ -237,7 +237,11 @@ def model_status(root: Path, *, verify: bool = False) -> dict:
         assets = []
         for asset in MODEL.assets:
             path = destination / asset.filename
-            regular = not destination.is_symlink() and not path.is_symlink() and path.is_file()
+            regular = (
+                not is_link_or_junction(destination)
+                and not is_link_or_junction(path)
+                and path.is_file()
+            )
             assets.append(
                 {
                     "filename": asset.filename,
@@ -422,16 +426,9 @@ def install_model(
                 elif part.exists():
                     part.unlink()
             _write_json(staging / "manifest.json", _identity())
-            descriptor = os.open(staging, os.O_RDONLY)
-            try:
-                os.fsync(descriptor)
-            finally:
-                os.close(descriptor)
+            sync_directory(staging, fsync_fn=os.fsync)
             os.replace(staging, destination)
-            with contextlib.ExitStack() as stack:
-                descriptor = os.open(root, os.O_RDONLY)
-                stack.callback(os.close, descriptor)
-                os.fsync(descriptor)
+            sync_directory(root, fsync_fn=os.fsync)
             return model_status(root, verify=True)
     except OSError:
         raise _io_error() from None

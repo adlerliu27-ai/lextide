@@ -138,9 +138,12 @@ def test_pcm_rejects_symlink_and_fifo_without_blocking(tmp_path):
     path = wav_file(tmp_path / "raw.wav")
     link = tmp_path / "link.wav"
     link.symlink_to(path)
-    fifo = tmp_path / "fifo.wav"
-    os.mkfifo(fifo)
-    for candidate in (link, fifo):
+    if hasattr(os, "mkfifo"):
+        non_regular = tmp_path / "fifo.wav"
+        os.mkfifo(non_regular)
+    else:
+        non_regular = Path("NUL")
+    for candidate in (link, non_regular):
         with pytest.raises(ValidationError):
             media.validate_pcm(candidate)
 
@@ -207,7 +210,8 @@ def test_kokoro_reuses_raw_worker_contract_without_encoder(tmp_path, monkeypatch
         assert args[1:4] == ["-B", "-m", "lextide.engines.kokoro_worker"]
         assert env["HF_HUB_OFFLINE"] == "1"
         request_path = Path(args[-1])
-        assert request_path.stat().st_mode & 0o777 == 0o600
+        if os.name == "posix":
+            assert request_path.stat().st_mode & 0o777 == 0o600
         request = json.loads(request_path.read_text())
         assert request == {
             "sentences": ["Hello. ", "Again."],
@@ -461,11 +465,11 @@ def _wait_pid_file(path, *, timeout=5):
 
 
 def _wait_child_gone(pid, *, timeout=5):
+    from lextide._platform import is_pid_alive
+
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
-        try:
-            os.kill(pid, 0)
-        except ProcessLookupError:
+        if not is_pid_alive(pid):
             return
         time.sleep(0.02)
     raise AssertionError("Supervised synthetic child was not killed and reaped")
@@ -514,7 +518,7 @@ def test_supervisor_parent_sigkill_reaps_synthetic_child(tmp_path):
     child_pid = None
     try:
         child_pid = _wait_pid_file(pid_file)
-        os.kill(parent.pid, signal.SIGKILL)
+        parent.kill()
         parent.wait(timeout=5)
         _wait_child_gone(child_pid)
     finally:
@@ -522,5 +526,5 @@ def test_supervisor_parent_sigkill_reaps_synthetic_child(tmp_path):
             parent.kill()
             parent.wait(timeout=5)
         if child_pid is not None:
-            with contextlib.suppress(ProcessLookupError):
-                os.kill(child_pid, signal.SIGKILL)
+            with contextlib.suppress(OSError):
+                os.kill(child_pid, getattr(signal, "SIGKILL", signal.SIGTERM))

@@ -13,6 +13,7 @@ import tempfile
 import wave
 from pathlib import Path
 
+from .._platform import venv_python_relpath
 from ..audio import resolve_media_tools
 from ..config import MAX_AUDIO_BYTES, Settings
 from ..errors import InputError, StudioError, ValidationError
@@ -157,9 +158,7 @@ class KokoroEngine:
         if not requested:
             if is_frozen():
                 raise _runtime_missing()
-            requested = str(
-                Path(__file__).resolve().parents[3] / "offline-runtime/.venv/bin/python"
-            )
+            requested = str(Path(__file__).resolve().parents[3] / venv_python_relpath())
         located = shutil.which(requested)
         if located is None or not Path(located).is_file():
             raise _runtime_missing()

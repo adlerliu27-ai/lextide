@@ -97,9 +97,12 @@ def test_atomic_json_private_file_and_parent_sync(tmp_path, monkeypatch):
     path = tmp_path / "private" / "manifest.json"
     storage.atomic_json(path, {"text": "你好", "step": 1})
     assert storage.read_json(path) == {"text": "你好", "step": 1}
-    assert stat.S_IMODE(path.stat().st_mode) == 0o600
-    assert stat.S_IMODE(path.parent.stat().st_mode) == 0o700
-    assert calls == [False, True]
+    if os.name == "posix":
+        assert stat.S_IMODE(path.stat().st_mode) == 0o600
+        assert stat.S_IMODE(path.parent.stat().st_mode) == 0o700
+        assert calls == [False, True]
+    else:
+        assert calls == [False]
     storage.atomic_json(path, {"step": 2})
     assert storage.read_json(path) == {"step": 2}
     assert [p.name for p in path.parent.iterdir()] == ["manifest.json"]
@@ -253,8 +256,11 @@ def test_cache_round_trip_independent_copy_and_request_key(fixture):
     assert (wav.read_bytes(), wav.stat().st_mtime_ns) == before
     assert cache.load(key, request) == result
     assert cache.load(key, {**request, "text": "different"}) is None
-    assert stat.S_IMODE(cache.root.stat().st_mode) == 0o700
-    assert stat.S_IMODE(Path(result["path"]).stat().st_mode) == 0o600
+    if os.name == "posix":
+        assert stat.S_IMODE(cache.root.stat().st_mode) == 0o700
+        assert stat.S_IMODE(Path(result["path"]).stat().st_mode) == 0o600
+    else:
+        wav.chmod(0o600)
     # A verified hit remains available after the original synthesis file is gone.
     wav.unlink()
     assert cache.load(key, request) == result
@@ -418,7 +424,7 @@ def test_symlink_trees_are_never_reused_or_removed(fixture, tmp_path, location):
         with cache.lock(key):
             cache.publish(key, request, wav, metadata)
     assert (outside / "keep").read_text() == "important"
-    assert (target / "audio.wav").is_symlink()
+    assert storage.is_link_or_junction(target / "audio.wav")
 
 
 def test_unknown_files_inside_entry_are_preserved(fixture):

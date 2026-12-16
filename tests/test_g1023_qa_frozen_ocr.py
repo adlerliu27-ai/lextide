@@ -31,6 +31,7 @@ def test_qa_script_contains_no_applescript_or_swift_execution():
     assert "swiftc" not in source
 
 
+@pytest.mark.skipif(sys.platform != "darwin", reason="macOS /Applications .app bundle layout")
 def test_validate_bundle_rejects_installed_applications_and_invalid_bundles(tmp_path):
     qa = _load_qa_module()
     run_dir = tmp_path / "run-1"

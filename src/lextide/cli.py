@@ -30,10 +30,18 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
-    gui = sub.add_parser("gui", help="启动原生 macOS 桌面界面（需 desktop 可选依赖）")
-    gui.add_argument(
-        "--data-dir", type=Path, help="桌面设置目录，默认用户 Application Support/Lextide/desktop"
+    gui_help = (
+        "启动原生 Windows 桌面界面（需 desktop 可选依赖）"
+        if sys.platform == "win32"
+        else "启动原生 macOS 桌面界面（需 desktop 可选依赖）"
     )
+    data_help = (
+        "桌面设置目录，默认 %LOCALAPPDATA%\\Lextide\\desktop"
+        if sys.platform == "win32"
+        else "桌面设置目录，默认用户 Application Support/Lextide/desktop"
+    )
+    gui = sub.add_parser("gui", help=gui_help)
+    gui.add_argument("--data-dir", type=Path, help=data_help)
     preview = sub.add_parser("preview", help="本地预览，不联网")
     _source_arguments(preview)
     preview.add_argument("--json", action="store_true", help="输出预览 JSON（含文本，请妥善保管）")

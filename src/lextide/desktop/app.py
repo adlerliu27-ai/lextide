@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 from .. import __version__
+from .._platform import set_windows_app_user_model_id
 
 
 def launch(*, data_dir: Path | None = None) -> int:
@@ -23,6 +24,7 @@ def launch(*, data_dir: Path | None = None) -> int:
             file=sys.stderr,
         )
         return 2
+    set_windows_app_user_model_id("local.lextide.development")
     app = QApplication.instance() or QApplication([sys.argv[0]])
     app.setApplicationName("Lextide")
     app.setApplicationVersion(__version__)

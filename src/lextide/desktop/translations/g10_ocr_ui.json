@@ -1,6 +1,7 @@
 {
   "Recognize image text": "识别图片文字",
   "Recognition runs on this Mac. The image and its text stay on this device.": "在本机识别文字，图片与识别内容仅在此设备上处理。",
+  "Recognition runs locally on this computer. The image and its text stay on this device.": "在本机识别文字，图片与识别内容仅在此设备上处理。",
   "A successful import will replace your current Studio draft.": "识别成功后，结果将替换制作页中的当前草稿。",
   "English and Simplified Chinese": "英文和简体中文",
   "Simplified Chinese": "简体中文",

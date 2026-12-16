@@ -71,7 +71,8 @@ def test_worker_client_uses_bootstrap_only_when_frozen(monkeypatch, tmp_path, fr
         prefix = ["--desktop-worker"] if frozen_mode else ["-m", "lextide.desktop.worker"]
         assert client.process.arguments() == [*prefix, str(client.path)]
         assert json.loads(client.path.read_text()) == client.request
-        assert client.path.stat().st_mode & 0o077 == 0
+        if os.name == "posix":
+            assert client.path.stat().st_mode & 0o077 == 0
     finally:
         if client.path:
             client.path.unlink()
@@ -143,6 +144,14 @@ def test_frozen_accepts_explicit_external_venv_without_resolving_symlink(
     monkeypatch,
     tmp_path,
 ):
+    if sys.platform == "win32":
+        venv = tmp_path / "optional-runtime" / "Scripts" / "python.exe"
+        venv.parent.mkdir(parents=True)
+        venv.write_text("external runtime")
+        assert kokoro.KokoroEngine(offline_python=str(venv))._python() == str(venv)
+        monkeypatch.setenv("LEXTIDE_OFFLINE_PYTHON", str(venv))
+        assert kokoro.KokoroEngine()._python() == str(venv)
+        return
     target = tmp_path / "real-python"
     target.write_text("external runtime")
     target.chmod(0o700)
@@ -155,16 +164,25 @@ def test_frozen_accepts_explicit_external_venv_without_resolving_symlink(
 
 
 def test_frozen_rejects_app_executable_as_external_python(frozen, tmp_path):
-    executable = Path(sys.executable)
-    executable.parent.mkdir()
-    executable.write_text("frozen app")
-    executable.chmod(0o700)
-    alias = tmp_path / "python-alias"
-    alias.symlink_to(executable)
-    for candidate in (executable, alias):
-        with pytest.raises(StudioError) as error:
-            kokoro.KokoroEngine(offline_python=str(candidate))._python()
-        assert error.value.code == "OFFLINE_RUNTIME_UNAVAILABLE"
+    exe_name = "Lextide.exe" if sys.platform == "win32" else "Lextide"
+    executable = Path(sys.executable).with_name(exe_name)
+    monkeypatch_exe = sys.executable
+    try:
+        sys.executable = str(executable)
+        executable.parent.mkdir(exist_ok=True)
+        executable.write_text("frozen app")
+        executable.chmod(0o700)
+        candidates = [executable]
+        if sys.platform != "win32":
+            alias = tmp_path / "python-alias"
+            alias.symlink_to(executable)
+            candidates.append(alias)
+        for candidate in candidates:
+            with pytest.raises(StudioError) as error:
+                kokoro.KokoroEngine(offline_python=str(candidate))._python()
+            assert error.value.code == "OFFLINE_RUNTIME_UNAVAILABLE"
+    finally:
+        sys.executable = monkeypatch_exe
 
 
 def test_external_python_imports_bundled_worker_source_without_optional_runtime(

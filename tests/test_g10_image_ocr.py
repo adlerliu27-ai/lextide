@@ -22,9 +22,17 @@ def image_path(tmp_path):
 
 
 def fake_tool(tmp_path, monkeypatch, code):
-    tool = tmp_path / "tess"
-    tool.write_text(f"#!{sys.executable}\n" + code)
-    tool.chmod(0o700)
+    if sys.platform == "win32":
+        script = tmp_path / "tess_script.py"
+        script.write_text(code, encoding="utf-8")
+        tool = tmp_path / "tess.cmd"
+        tool.write_text(
+            f'@echo off\r\n"{sys.executable}" -X utf8 "{script}" %*\r\n', encoding="utf-8"
+        )
+    else:
+        tool = tmp_path / "tess"
+        tool.write_text(f"#!{sys.executable}\n" + code)
+        tool.chmod(0o700)
     monkeypatch.setenv("LEXTIDE_TESSERACT", str(tool))
 
 
@@ -37,12 +45,12 @@ def test_snapshot_is_private_and_original_hash_preserved(image_path, tmp_path, m
         tmp_path,
         monkeypatch,
         """
-import pathlib, sys, stat
+import os, pathlib, sys, stat
 if sys.argv[1:] == ['--list-langs']:
     print('eng\\nchi_sim')
 else:
     p = pathlib.Path(sys.argv[1])
-    assert p.name == 'input.png' and stat.S_IMODE(p.stat().st_mode)==0o600
+    assert p.name == 'input.png' and (os.name != 'posix' or stat.S_IMODE(p.stat().st_mode)==0o600)
     assert sys.argv[2:] == ['stdout','-l','chi_sim+eng','--oem','1','--psm','6',
                             '-c','textord_noise_rejrows=0']
     print('Check 1,500.\\n学习英语。')
@@ -123,16 +131,22 @@ def test_subprocess_cleanup_and_output_budget(stop, tmp_path):
 
 
 def test_vision_cannot_accept_silent_english_fallback(image_path, tmp_path, monkeypatch):
-    tool = tmp_path / "helper"
-    tool.write_text(
-        f"#!{sys.executable}\n"
-        + """
+    helper_code = """
 import sys,json
 print(json.dumps({'supported_languages':['zh-Hans','en-US']} if '--languages' in sys.argv
 else {'ok':True,'provider':'apple-vision','effective_languages':['en-US'],'text':'English'}))
 """
-    )
-    tool.chmod(0o700)
+    if sys.platform == "win32":
+        script = tmp_path / "helper_script.py"
+        script.write_text(helper_code, encoding="utf-8")
+        tool = tmp_path / "helper.cmd"
+        tool.write_text(
+            f'@echo off\r\n"{sys.executable}" -X utf8 "{script}" %*\r\n', encoding="utf-8"
+        )
+    else:
+        tool = tmp_path / "helper"
+        tool.write_text(f"#!{sys.executable}\n" + helper_code)
+        tool.chmod(0o700)
     monkeypatch.setenv("LEXTIDE_VISION_HELPER", str(tool))
     with pytest.raises(StudioError) as caught:
         asyncio.run(ocr.recognize(image_path, provider="apple-vision", language="mixed"))

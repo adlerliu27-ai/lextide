@@ -339,7 +339,8 @@ def test_preferences_reject_corrupt_state_without_erasing_jobs(tmp_path):
     original = load_preferences(tmp_path)
     save_preferences(tmp_path, original)
     assert load_preferences(tmp_path) == original
-    assert tmp_path.joinpath("preferences.json").stat().st_mode & 0o077 == 0
+    if sys.platform != "win32":
+        assert tmp_path.joinpath("preferences.json").stat().st_mode & 0o077 == 0
 
 
 def test_real_qprocess_preview_protocol_and_private_cleanup(app, tmp_path):

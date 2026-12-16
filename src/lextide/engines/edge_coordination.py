@@ -15,6 +15,11 @@ from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import TypeVar
 
+from .._platform import (
+    default_edge_coordination_dir,
+    is_link_or_junction,
+    verify_private_directory,
+)
 from ..errors import StudioError, ValidationError
 from ..longform.storage import atomic_json, exclusive_lock, read_json, safe_directory
 
@@ -65,8 +70,7 @@ class EdgeCoordinator:
         interval: float = 1.0,
     ):
         self.directory = directory or Path(
-            os.environ.get("LEXTIDE_EDGE_COORDINATION_DIR")
-            or Path.home() / "Library/Caches/Lextide/edge-coordination"
+            os.environ.get("LEXTIDE_EDGE_COORDINATION_DIR") or default_edge_coordination_dir()
         )
         self.state = self.directory / "cooldown.json"
         self.clock = clock
@@ -79,14 +83,12 @@ class EdgeCoordinator:
         directory = safe_directory(self.directory)
         try:
             directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-            info = directory.lstat()
-            if info.st_uid != os.getuid() or info.st_mode & 0o022:
-                raise OSError
+            verify_private_directory(directory)
         except OSError:
             raise StudioError("STORAGE_IO", "Cannot safely access Edge request state.", 6) from None
 
     def _read(self, now: float) -> tuple[float, int, float]:
-        if not self.state.exists() and not self.state.is_symlink():
+        if not self.state.exists() and not is_link_or_junction(self.state):
             return 0.0, 0, 0.0
         data = read_json(self.state, max_bytes=512)
         until, strikes, expiry = data.get("until"), data.get("strikes"), data.get("expiry")

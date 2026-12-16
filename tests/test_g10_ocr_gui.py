@@ -43,7 +43,10 @@ def select_image(monkeypatch, options):
 
 @pytest.mark.parametrize("accept", [False, True])
 def test_dialog_offers_local_provider_and_explicit_cancel(desktop, accept):
+    import sys
+
     w, *_ = desktop
+    expected_provider = "apple-vision" if sys.platform == "darwin" else "tesseract"
 
     def respond():
         dialog = QApplication.activeModalWidget()
@@ -51,7 +54,11 @@ def test_dialog_offers_local_provider_and_explicit_cancel(desktop, accept):
         language, provider = dialog.findChildren(QComboBox)
         assert language.currentData() == "mixed" and provider.currentData() == "tesseract"
         language.setCurrentIndex(language.findData("zh"))
-        provider.setCurrentIndex(provider.findData("apple-vision"))
+        if sys.platform == "darwin":
+            provider.setCurrentIndex(provider.findData("apple-vision"))
+        else:
+            assert provider.findData("apple-vision") == -1
+            provider.setCurrentIndex(provider.findData("tesseract"))
         if accept:
             next(
                 b for b in dialog.findChildren(QPushButton) if b.text() == tr("Recognize locally")
@@ -61,7 +68,7 @@ def test_dialog_offers_local_provider_and_explicit_cancel(desktop, accept):
 
     QTimer.singleShot(0, respond)
     options = ocr_ui.choose_image_ocr(w, has_draft=True)
-    assert options == ({"language": "zh", "provider": "apple-vision"} if accept else None)
+    assert options == ({"language": "zh", "provider": expected_provider} if accept else None)
 
 
 def test_decline_local_recognition_keeps_existing_draft(desktop, monkeypatch):

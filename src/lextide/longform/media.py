@@ -15,6 +15,7 @@ from dataclasses import asdict
 from importlib.metadata import version
 from pathlib import Path
 
+from .._platform import is_link_or_junction, open_regular_readonly
 from ..audio import resolve_media_tools, validate_audio
 from ..config import Settings
 from ..engines.base import EngineResult, SentenceBoundary
@@ -63,9 +64,9 @@ def validate_pcm(path: Path, *, expected_pcm_sha256: str | None = None) -> dict:
     """
     path = Path(path)
     try:
-        if path.is_symlink():
+        if is_link_or_junction(path):
             raise ValidationError("PCM path must identify a regular file, not a symlink.")
-        descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        descriptor = open_regular_readonly(path)
         with os.fdopen(descriptor, "rb") as stream:
             before = os.fstat(stream.fileno())
             if not stat.S_ISREG(before.st_mode):
@@ -151,7 +152,12 @@ def validate_pcm(path: Path, *, expected_pcm_sha256: str | None = None) -> dict:
             def fingerprint(item):
                 return (item.st_dev, item.st_ino, item.st_size, item.st_mtime_ns, item.st_ctime_ns)
 
-            if fingerprint(before) != fingerprint(after) or fingerprint(after) != fingerprint(
+            def path_identity(item):
+                if os.name != "posix":
+                    return (item.st_dev, item.st_ino, item.st_size, item.st_mtime_ns)
+                return fingerprint(item)
+
+            if fingerprint(before) != fingerprint(after) or path_identity(after) != path_identity(
                 current
             ):
                 raise ValidationError("PCM file changed during verification.")

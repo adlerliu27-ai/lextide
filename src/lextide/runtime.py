@@ -36,6 +36,8 @@ def external_runtime_environment() -> dict[str, str]:
     https://pyinstaller.org/en/stable/common-issues-and-pitfalls.html
     """
     environment = os.environ.copy()
+    if sys.platform == "win32":
+        environment.setdefault("PYTHONUTF8", "1")
     if not is_frozen():
         return environment
     for key in tuple(environment):
@@ -44,6 +46,9 @@ def external_runtime_environment() -> dict[str, str]:
     root = Path(sys._MEIPASS).resolve()
     if root.parent.name == "Contents":
         # macOS .app resources and frameworks can symlink to each other.
+        root = root.parent
+    elif sys.platform == "win32" and root.name == "_internal":
+        # PyInstaller 6 Windows directory bundles place _internal inside the app folder.
         root = root.parent
     for key in (
         "PATH",
@@ -54,11 +59,17 @@ def external_runtime_environment() -> dict[str, str]:
     ):
         if key not in environment:
             continue
-        entries = [
-            entry
-            for entry in environment[key].split(os.pathsep)
-            if not entry or not Path(entry).resolve().is_relative_to(root)
-        ]
+        entries = []
+        for entry in environment[key].split(os.pathsep):
+            if not entry:
+                entries.append(entry)
+                continue
+            try:
+                inside = Path(entry).resolve().is_relative_to(root)
+            except OSError:
+                inside = False
+            if not inside:
+                entries.append(entry)
         if entries:
             environment[key] = os.pathsep.join(entries)
         else:

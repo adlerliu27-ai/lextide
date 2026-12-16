@@ -2,9 +2,19 @@
 
 import sys
 import sysconfig
+import tomllib
 from pathlib import Path
 
 from PyInstaller.utils.hooks import collect_data_files, copy_metadata
+from PyInstaller.utils.win32.versioninfo import (
+    FixedFileInfo,
+    StringFileInfo,
+    StringStruct,
+    StringTable,
+    VarFileInfo,
+    VarStruct,
+    VSVersionInfo,
+)
 from PySide6.QtCore import QLibraryInfo
 
 if sys.platform != "win32" or sysconfig.get_platform() != "win-amd64":
@@ -12,6 +22,49 @@ if sys.platform != "win32" or sysconfig.get_platform() != "win-amd64":
 
 here = Path(SPECPATH)
 root = here.parents[1]
+version_str = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"][
+    "version"
+]
+parts = [int(p) for p in version_str.split(".")[:3]]
+while len(parts) < 4:
+    parts.append(0)
+ver_tuple = tuple(parts[:4])
+
+version_info = VSVersionInfo(
+    ffi=FixedFileInfo(
+        filevers=ver_tuple,
+        prodvers=ver_tuple,
+        mask=0x3F,
+        flags=0x0,
+        OS=0x40004,
+        fileType=0x1,
+        subtype=0x0,
+        date=(0, 0),
+    ),
+    kids=[
+        StringFileInfo(
+            [
+                StringTable(
+                    "040904B0",
+                    [
+                        StringStruct("CompanyName", "Mingjia Liu"),
+                        StringStruct(
+                            "FileDescription",
+                            "Lextide - A Text-to-Speech and Listening Studio",
+                        ),
+                        StringStruct("FileVersion", version_str),
+                        StringStruct("InternalName", "Lextide"),
+                        StringStruct("LegalCopyright", "Copyright (c) 2026 Mingjia Liu"),
+                        StringStruct("OriginalFilename", "Lextide.exe"),
+                        StringStruct("ProductName", "Lextide"),
+                        StringStruct("ProductVersion", version_str),
+                    ],
+                )
+            ]
+        ),
+        VarFileInfo([VarStruct("Translation", [0x0409, 1200])]),
+    ],
+)
 datas = collect_data_files(
     "lextide",
     includes=[
@@ -75,5 +128,6 @@ exe = EXE(
     strip=False,
     upx=False,
     icon=str(here / "Lextide.ico"),
+    version=version_info,
 )
 coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name="Lextide")

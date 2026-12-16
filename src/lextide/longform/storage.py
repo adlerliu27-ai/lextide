@@ -1,7 +1,6 @@
 """Durable local JSON, locks and independently verified raw PCM cache entries."""
 
 import contextlib
-import fcntl
 import hashlib
 import json
 import os
@@ -11,6 +10,15 @@ import stat
 import tempfile
 from pathlib import Path
 
+from .._platform import (
+    is_link_or_junction,
+    open_exclusive_write,
+    open_lock_file,
+    open_regular_readonly,
+    sync_directory,
+    tighten_directory_permissions,
+    try_flock,
+)
 from ..engines.base import SentenceBoundary
 from ..errors import StudioError, ValidationError
 from ..subtitles import prepare_subtitles
@@ -66,7 +74,7 @@ def _absolute(path: Path) -> Path:
         path = Path.cwd() / path
     # Check before collapsing '..': a symlink component must not disappear.
     for ancestor in reversed((path, *path.parents)):
-        if ancestor.is_symlink():
+        if is_link_or_junction(ancestor):
             raise StudioError("STORAGE_IO", SYMLINK_PATH_MESSAGE, 6)
     return Path(os.path.abspath(path))
 
@@ -104,7 +112,7 @@ def _safe_file(path: Path) -> Path:
 
 def _open_read(path: Path):
     path = _safe_file(path)
-    descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    descriptor = open_regular_readonly(path)
     try:
         if not stat.S_ISREG(os.fstat(descriptor).st_mode):
             raise _io_error()
@@ -128,11 +136,7 @@ def file_sha256(path: Path) -> str:
 
 def _sync_directory(path: Path) -> None:
     path = safe_directory(path)
-    descriptor = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-    try:
-        os.fsync(descriptor)
-    finally:
-        os.close(descriptor)
+    sync_directory(path, fsync_fn=os.fsync)
 
 
 def atomic_json(path: Path, value: dict) -> None:
@@ -202,11 +206,11 @@ def exclusive_lock(path: Path):
         path = _absolute(path)
         safe_directory(path.parent, create=True)
         _safe_file(path)
-        descriptor = os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+        descriptor = open_lock_file(path)
         if not stat.S_ISREG(os.fstat(descriptor).st_mode):
             raise _io_error()
         try:
-            fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            try_flock(descriptor, exclusive=True)
         except BlockingIOError:
             raise StudioError("TASK_BUSY", "Task or cache is already in use.", 6) from None
         yield
@@ -297,11 +301,7 @@ class Cache:
         self.root = safe_directory(root, create=True)
         self._held_keys: set[str] = set()
         try:
-            descriptor = os.open(self.root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-            try:
-                os.fchmod(descriptor, 0o700)
-            finally:
-                os.close(descriptor)
+            tighten_directory_permissions(self.root)
             safe_directory(self.root / ".locks", create=True)
             safe_directory(self.root / ".staging", create=True)
         except OSError:
@@ -380,7 +380,7 @@ class Cache:
                 source_bytes = os.fstat(source.fileno()).st_size
                 if not 0 < source_bytes <= _MAX_PCM_BYTES:
                     raise ValidationError("Raw PCM file exceeds the chunk size limit.")
-                descriptor = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+                descriptor = open_exclusive_write(target, 0o600)
                 with os.fdopen(descriptor, "wb") as output:
                     remaining = source_bytes
                     while remaining:

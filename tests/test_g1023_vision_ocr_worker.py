@@ -346,9 +346,7 @@ def test_image_ocr_parent_handles_python_worker_error_codes(tmp_path, monkeypatc
     img = _make_real_png(tmp_path / "img.png")
     before_hash = hashlib.sha256(img.read_bytes()).hexdigest()
 
-    fake = tmp_path / "fake-vision"
-    fake.write_text(
-        f"#!{sys.executable}\n"
+    helper_code = (
         "import json, sys\n"
         "if sys.argv[1:] == ['--languages']:\n"
         "    print(json.dumps({'ok': True, 'provider': 'apple-vision', 'level': 'accurate', "
@@ -360,7 +358,17 @@ def test_image_ocr_parent_handles_python_worker_error_codes(tmp_path, monkeypatc
         "'lines': [{'text': 'Hello', 'confidence': 0.9, 'bbox': [0, 0, 1, 1]}], "
         "'confidence': 0.9}))\n"
     )
-    fake.chmod(0o700)
+    if sys.platform == "win32":
+        script = tmp_path / "fake_vision_script.py"
+        script.write_text(helper_code, encoding="utf-8")
+        fake = tmp_path / "fake-vision.cmd"
+        fake.write_text(
+            f'@echo off\r\n"{sys.executable}" -X utf8 "{script}" %*\r\n', encoding="utf-8"
+        )
+    else:
+        fake = tmp_path / "fake-vision"
+        fake.write_text(f"#!{sys.executable}\n" + helper_code)
+        fake.chmod(0o700)
     monkeypatch.setenv("LEXTIDE_VISION_HELPER", str(fake))
     result = asyncio.run(image_ocr.recognize(img, provider="apple-vision", language="mixed"))
     assert result["text"] == "Hello\n你好"

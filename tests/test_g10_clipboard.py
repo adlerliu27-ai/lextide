@@ -155,7 +155,10 @@ def test_image_with_text_uses_one_local_worker_and_cleans_up(desktop, monkeypatc
         payload["command"] == "image_ocr" and payload["provider"] == "tesseract" and len(reads) == 1
     )
     path = Path(payload["path"])
-    assert path.stat().st_mode & 0o777 == 0o600 and path.parent.stat().st_mode & 0o777 == 0o700
+    if os.name == "posix":
+        assert path.stat().st_mode & 0o777 == 0o600 and path.parent.stat().st_mode & 0o777 == 0o700
+    else:
+        assert path.is_file() and path.parent.is_dir()
     sha = hashlib.sha256(path.read_bytes()).hexdigest()
     text = "One small moon. 小小的月亮。"
     done(

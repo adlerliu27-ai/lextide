@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import signal
+import sys
 import tempfile
 from pathlib import Path
 
@@ -27,6 +28,7 @@ class WorkerClient(QObject):
         self.request = request
         self.request_dir = request_dir
         self.path: Path | None = None
+        self.cancel_path: Path | None = None
         self.buffer = bytearray()
         self.settled = False
         self.has_finished = False
@@ -60,6 +62,7 @@ class WorkerClient(QObject):
             self.path = Path(name)
             with os.fdopen(fd, "wb") as stream:
                 stream.write(payload)
+            self.cancel_path = self.path.with_suffix(".cancel")
             command = desktop_worker_command(self.path)
             self.process.setProgram(command[0])
             self.process.setArguments(command[1:])
@@ -71,9 +74,15 @@ class WorkerClient(QObject):
             self._finished()
 
     def interrupt(self):
-        """SIGINT lets asyncio cancel and G3 persist paused state."""
+        """Graceful interrupt lets asyncio cancel and G3 persist paused state."""
         self.stopping = True
-        if self.running and self.process.processId() > 0:
+        if sys.platform == "win32":
+            if self.cancel_path is not None:
+                try:
+                    self.cancel_path.write_bytes(b"1")
+                except OSError:
+                    pass
+        elif self.running and self.process.processId() > 0:
             try:
                 os.kill(self.process.processId(), signal.SIGINT)
             except ProcessLookupError:
@@ -150,4 +159,7 @@ class WorkerClient(QObject):
         if self.path:
             self.path.unlink(missing_ok=True)
             self.path = None
+        if self.cancel_path:
+            self.cancel_path.unlink(missing_ok=True)
+            self.cancel_path = None
         self.finished.emit()

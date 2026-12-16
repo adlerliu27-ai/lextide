@@ -41,6 +41,24 @@ def test_import_and_windows_path_hazards(tmp_path):
     assert any("O_NOFOLLOW" in item for item in problems)
 
 
+def test_source_risks_respects_platform_guards_without_hiding_windows_branches(tmp_path):
+    (tmp_path / "safe_shim.py").write_text(
+        "import os, sys\n"
+        'if sys.platform != "win32":\n'
+        "    import fcntl\n"
+        "    flags = os.O_NOFOLLOW\n"
+        'if sys.platform == "darwin":\n'
+        '    provider.addItem("Apple Vision", "apple-vision")\n',
+        encoding="utf-8",
+    )
+    assert portable.source_risks(tmp_path) == []
+    (tmp_path / "leaky_win.py").write_text(
+        'import os, sys\nif sys.platform == "win32":\n    os.kill(1, 0)\n',
+        encoding="utf-8",
+    )
+    assert any("os.kill" in item for item in portable.source_risks(tmp_path))
+
+
 def test_failed_gate_does_not_write_output(tmp_path, monkeypatch):
     target = tmp_path / "output"
     monkeypatch.setattr(portable, "preflight", lambda: ["synthetic incompatible dependency"])
@@ -73,11 +91,15 @@ def test_entry_keeps_user_selected_paths(tmp_path, monkeypatch):
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
     monkeypatch.setenv("LEXTIDE_MODEL_DIR", str(tmp_path / "我的模型"))
     monkeypatch.delenv("LEXTIDE_CACHE_DIR", raising=False)
+    monkeypatch.delenv("LEXTIDE_EDGE_COORDINATION_DIR", raising=False)
     args = ["--data-dir", str(tmp_path / "我的数据")]
     assert launcher.gui_args(args) == ["gui", *args]
     assert launcher.gui_args([]) == ["gui", "--data-dir", str(tmp_path / "Lextide" / "desktop")]
     assert os.environ["LEXTIDE_MODEL_DIR"] == str(tmp_path / "我的模型")
     assert os.environ["LEXTIDE_CACHE_DIR"] == str(tmp_path / "Lextide" / "chunk-cache")
+    assert os.environ["LEXTIDE_EDGE_COORDINATION_DIR"] == str(
+        tmp_path / "Lextide" / "edge-coordination"
+    )
     assert not (tmp_path / "Lextide").exists()
 
 

@@ -287,6 +287,7 @@ def test_playback_rate_interactions_other_comboboxes_and_player_forwarding():
             )
 
         window.show_page("Listen")
+        app.setEffectEnabled(Qt.UIEffect.UI_AnimateCombo, False)
         combo = window.playback_rate_combo
         combo.showPopup()
         app.processEvents()

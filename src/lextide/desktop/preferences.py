@@ -7,11 +7,13 @@ import os
 import tempfile
 from pathlib import Path
 
+from .._platform import default_desktop_data_dir, is_link_or_junction
+
 FONT_SIZES = (12, 14, 16, 18, 20, 22, 24, 28, 32, 36, 40)
 
 
 def default_data_dir() -> Path:
-    return Path.home() / "Library/Application Support/Lextide/desktop"
+    return default_desktop_data_dir()
 
 
 def load_preferences(root: Path) -> dict:
@@ -30,7 +32,7 @@ def load_preferences(root: Path) -> dict:
         "ffprobe": "",
     }
     path = root / "preferences.json"
-    if path.is_file() and not path.is_symlink() and path.stat().st_size <= 256 * 1024:
+    if path.is_file() and not is_link_or_junction(path) and path.stat().st_size <= 256 * 1024:
         try:
             value = json.loads(path.read_text("utf-8"))
             if isinstance(value, dict):
@@ -62,7 +64,7 @@ def save_preferences(root: Path, value: dict):
     fd, name = tempfile.mkstemp(prefix="preferences-", suffix=".tmp", dir=root)
     path = Path(name)
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as stream:
             json.dump(value, stream, ensure_ascii=False, indent=2, allow_nan=False)
             stream.flush()
             os.fsync(stream.fileno())

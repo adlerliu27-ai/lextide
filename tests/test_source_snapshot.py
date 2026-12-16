@@ -168,7 +168,10 @@ def test_internal_output_requires_ignored_location(repository):
 def test_source_symlink_is_rejected_without_reading_target(repository, tmp_path):
     outside = tmp_path / "outside.txt"
     outside.write_text("Synthetic private fixture.\n")
-    (repository / "src/link.py").symlink_to(outside)
+    link = repository / "src/link.py"
+    link.symlink_to(outside)
+    if not link.is_symlink():
+        pytest.skip("OS file symlink privilege unavailable for git mode 120000 staging")
     git(repository, "add", "src/link.py")
     output = tmp_path / "refused-link"
     with pytest.raises(snapshot.SnapshotError, match="symlink"):

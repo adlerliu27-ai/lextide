@@ -45,7 +45,9 @@ def _validate_model_record(model: object) -> None:
 
 
 def _write_json(path: Path, value: object) -> None:
-    path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    path.write_text(
+        json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline=""
+    )
 
 
 def _sha256(path: Path) -> str:
@@ -77,8 +79,8 @@ async def synthesize_job(
         final = out_dir / f"job-{job_id}"
         stage = Path(tempfile.mkdtemp(prefix=".lextide-", suffix=".tmp", dir=out_dir))
         (stage / "original.txt").write_bytes(prepared.original_bytes)
-        (stage / "tts.txt").write_text(prepared.tts_text, encoding="utf-8")
-        (stage / "subtitle.txt").write_text(prepared.tts_text, encoding="utf-8")
+        (stage / "tts.txt").write_text(prepared.tts_text, encoding="utf-8", newline="")
+        (stage / "subtitle.txt").write_text(prepared.tts_text, encoding="utf-8", newline="")
         _write_json(
             stage / "changes.json",
             {
@@ -113,7 +115,7 @@ async def synthesize_job(
             expected_text=prepared.tts_text,
             timing_source=result.timing_source,
         )
-        (stage / "subtitles.srt").write_text(srt, encoding="utf-8")
+        (stage / "subtitles.srt").write_text(srt, encoding="utf-8", newline="")
         _write_json(stage / "sentences.json", [asdict(item) for item in result.boundaries])
         _write_json(
             stage / "validation.json", {"audio": audio_report, "subtitles": subtitle_report}
@@ -161,7 +163,7 @@ async def synthesize_job(
             },
         )
         for item in stage.iterdir():
-            with item.open("rb") as handle:
+            with item.open("r+b") as handle:
                 os.fsync(handle.fileno())
         if final.exists():
             raise StudioError("OUTPUT_CONFLICT", "输出标识发生冲突；请重新运行。", 6)

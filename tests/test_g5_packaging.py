@@ -1,6 +1,7 @@
 """Entrypoint routing and build safety, without claiming a packaged GUI test."""
 
 import importlib.util
+import sys
 from pathlib import Path
 
 import pytest
@@ -66,6 +67,7 @@ def test_supervisor_dispatch_precedes_gui(monkeypatch):
     assert calls == [["42", "/usr/bin/true"]]
 
 
+@pytest.mark.skipif(sys.platform != "darwin", reason="macOS .app framework symlink inventory")
 def test_inventory_rejects_links_outside_bundle(tmp_path):
     pytest.importorskip("packaging.requirements")
     build = load_file("scripts/build_macos.py")
@@ -76,6 +78,7 @@ def test_inventory_rejects_links_outside_bundle(tmp_path):
         build.file_inventory(app)
 
 
+@pytest.mark.skipif(sys.platform != "darwin", reason="macOS .app framework symlink inventory")
 def test_inventory_hashes_content_and_preserves_internal_links(tmp_path):
     pytest.importorskip("packaging.requirements")
     build = load_file("scripts/build_macos.py")

@@ -12,6 +12,7 @@ import tempfile
 import time
 from pathlib import Path
 
+from .._platform import kill_process_tree, tesseract_candidates
 from ..errors import StudioError
 from ..longform.document import MAX_DOCUMENT_BYTES
 from ..reading import contains_chinese
@@ -95,15 +96,7 @@ def _tool(provider: str) -> str:
             candidates = []
     else:
         configured = os.environ.get("LEXTIDE_TESSERACT")
-        candidates = (
-            [configured]
-            if configured
-            else [
-                shutil.which("tesseract"),
-                "/opt/homebrew/bin/tesseract",
-                "/usr/local/bin/tesseract",
-            ]
-        )
+        candidates = [configured] if configured else tesseract_candidates(which_fn=shutil.which)
     for candidate in candidates:
         if (
             candidate
@@ -154,6 +147,7 @@ async def _run(args: list[str], timeout: float, limit: int) -> tuple[int, str]:
         raise _error("OCR_FAILED") from None
     finally:
         if proc.returncode is None:
+            kill_process_tree(proc.pid)
             with contextlib.suppress(ProcessLookupError):
                 proc.kill()
             await proc.communicate()
@@ -211,7 +205,7 @@ async def _tesseract(path: Path, language: str) -> tuple[str, list[str], None]:
     )
     if status:
         raise _error("OCR_FAILED")
-    return text, langs, None
+    return text.replace("\r\n", "\n"), langs, None
 
 
 async def _vision(path: Path, language: str) -> tuple[str, list[str], float | None]:

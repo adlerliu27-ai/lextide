@@ -49,7 +49,15 @@ def test_preview_actions_and_voice_controls_fit_without_scrolling(desktop, width
         assert tab.x() >= 0 and tab.right() < tab_bar.width()
     assert not w.studio_options.isVisible()
     assert w.source_edit.isReadOnly() and not w.speech_edit.isReadOnly()
-    assert "⌘V" in w.source_edit.placeholderText() and "⌘O" in w.source_edit.placeholderText()
+    import sys
+
+    if sys.platform == "win32":
+        assert (
+            "Ctrl+V" in w.source_edit.placeholderText()
+            and "Ctrl+O" in w.source_edit.placeholderText()
+        )
+    else:
+        assert "⌘V" in w.source_edit.placeholderText() and "⌘O" in w.source_edit.placeholderText()
     assert not w.paste_source_button.icon().isNull()
     scroller = w.pages["Studio"].findChild(QScrollArea)
     assert scroller.horizontalScrollBar().maximum() == scroller.verticalScrollBar().maximum() == 0

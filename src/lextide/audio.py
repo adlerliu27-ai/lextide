@@ -15,6 +15,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from ._platform import media_tool_candidates
 from .errors import StudioError, ValidationError
 
 MAX_INPUT_BYTES = 32 * 1024 * 1024
@@ -30,7 +31,7 @@ _LIMITATION = (
 
 def _executable(name: str, requested: str | None) -> str:
     candidates = (
-        [requested] if requested is not None else [shutil.which(name), f"/opt/homebrew/bin/{name}"]
+        [requested] if requested is not None else media_tool_candidates(name, which_fn=shutil.which)
     )
     for candidate in candidates:
         if not candidate:

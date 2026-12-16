@@ -1,0 +1,32 @@
+Lextide 0.12.0  /  Windows 11 x64  /  Unsigned Portable Early Access
+UNSIGNED_DEVELOPMENT_ONLY
+NOT_AUTHENTICODE_SIGNED
+
+Internal testing only. This Windows x64 portable package requires 64-bit
+Windows 11 (or Windows 10 22H2+). Microsoft Defender SmartScreen may warn on
+first launch because this development build has no commercial Authenticode
+EV/OV signature. A local checksum alone cannot establish who made it.
+
+1. Confirm the source and compare the entire SHA-256 with a trusted release
+   record. In Windows PowerShell, run:
+     Get-FileHash -Algorithm SHA256 Lextide-0.12.0-Windows-x64-portable.zip
+   Stop on any mismatch.
+2. Extract the entire archive into a fresh user-writable folder (for example,
+   %LOCALAPPDATA%\Programs\Lextide). Keep Lextide.exe and the _internal folder
+   together in the same directory. Read the notices and build identity inside
+   Read Me and licenses.
+3. Launch Lextide.exe. If SmartScreen cannot verify the publisher, cancel and
+   recheck the source. Only if you trust this exact copy, choose More info >
+   Run anyway if offered by local policy. Do not disable Microsoft Defender or
+   system security controls. If the archive is flagged as damaged, changed or
+   malicious, stop immediately.
+4. Configure external FFmpeg and ffprobe in Settings (or on PATH) for MP3
+   export and verification. Qt Multimedia playback libraries do not supply
+   those CLI tools. Configure local Tesseract (with eng and chi_sim traineddata)
+   for local image OCR; review OCR output before adopting it. Kokoro offline
+   speech requires a separate Python 3.13 runtime, model and voices. Edge
+   sends reviewed text online only after your explicit per-run approval.
+
+To remove this copy, close Lextide and delete only the extracted program
+folder. User settings, models and chunk cache remain under %LOCALAPPDATA%\Lextide
+alongside your chosen output and task directories unless removed separately.

@@ -24,8 +24,11 @@ def adapter(monkeypatch, *, text="English only.", failure=None):
     seen = []
 
     async def recognize(local, language):
+        import os
+
         seen.append(local)
-        assert stat.S_IMODE(local.stat().st_mode) == 0o600
+        if os.name == "posix":
+            assert stat.S_IMODE(local.stat().st_mode) == 0o600
         if failure is not None:
             raise failure
         return text, ocr._languages("tesseract", language), None
@@ -154,19 +157,34 @@ def test_vision_language_failure_is_not_an_accepted_fallback(
 
 
 def test_failed_tesseract_with_nonempty_stdout_cannot_supply_partial(captured_image, monkeypatch):
+    import sys
+
     path, _ = captured_image
     # Reuse an existing executable: freshly written shebang scripts have variable
     # host launch latency. Keep the real subprocess runner and its production limits.
     execute = ocr._run
-    script = (
-        'if [ "$1" = "--list-langs" ]; then printf "eng\\nchi_sim\\n"; '
-        'else printf "Incomplete text from a failed recognition.\\n"; exit 1; fi'
-    )
+    if sys.platform == "win32":
+        py_script = (
+            "import sys; "
+            "print('eng\\nchi_sim') if sys.argv[1:2] == ['--list-langs'] "
+            "else (print('Incomplete text from a failed recognition.'), sys.exit(1))"
+        )
 
-    async def run(args, timeout, limit):
-        return await execute([args[0], "-c", script, "fake-tesseract", *args[1:]], timeout, limit)
+        async def run(args, timeout, limit):
+            return await execute([args[0], "-c", py_script, *args[1:]], timeout, limit)
 
-    monkeypatch.setattr(ocr, "_tool", lambda _provider: "/bin/sh")
+        monkeypatch.setattr(ocr, "_tool", lambda _provider: sys.executable)
+    else:
+        script = (
+            'if [ "$1" = "--list-langs" ]; then printf "eng\\nchi_sim\\n"; '
+            'else printf "Incomplete text from a failed recognition.\\n"; exit 1; fi'
+        )
+
+        async def run(args, timeout, limit):
+            cmd = [args[0], "-c", script, "fake-tesseract", *args[1:]]
+            return await execute(cmd, timeout, limit)
+
+        monkeypatch.setattr(ocr, "_tool", lambda _provider: "/bin/sh")
     monkeypatch.setattr(ocr, "_run", run)
     with pytest.raises(StudioError) as caught:
         asyncio.run(ocr.recognize(path, provider="tesseract", language="mixed", allow_partial=True))

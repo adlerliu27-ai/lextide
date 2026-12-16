@@ -364,10 +364,32 @@ def test_pdf_broken_xform_cannot_silently_return_partial_text(tmp_path):
 def test_non_regular_fifo_is_rejected_without_blocking(tmp_path):
     import os
 
-    path = tmp_path / "pipe.txt"
-    os.mkfifo(path)
-    with pytest.raises(DocumentImportError, match="普通文件"):
-        import_document(path)
+    if hasattr(os, "mkfifo"):
+        path = tmp_path / "pipe.txt"
+        os.mkfifo(path)
+        with pytest.raises(DocumentImportError, match="普通文件"):
+            import_document(path)
+    else:
+        import _winapi
+        import ctypes
+        import uuid
+
+        pipe_name = rf"\\.\pipe\lextide-fifo-{uuid.uuid4().hex}.txt"
+        handle = _winapi.CreateNamedPipe(
+            pipe_name,
+            _winapi.PIPE_ACCESS_DUPLEX,
+            0,  # PIPE_TYPE_BYTE | PIPE_WAIT
+            1,
+            4096,
+            4096,
+            0,
+            0,
+        )
+        try:
+            with pytest.raises(DocumentImportError, match="普通文件"):
+                import_document(type(tmp_path)(pipe_name))
+        finally:
+            ctypes.windll.kernel32.CloseHandle(handle)
 
 
 def test_pdf_actions_do_not_execute_or_fetch_any_resources(tmp_path, monkeypatch):

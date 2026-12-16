@@ -16,6 +16,12 @@ from time import time_ns
 from uuid import uuid4
 
 from .. import __version__
+from .._platform import (
+    default_chunk_cache_dir,
+    is_link_or_junction,
+    open_regular_readonly,
+    sync_directory,
+)
 from ..audio import resolve_media_tools
 from ..config import Settings
 from ..errors import InputError, StudioError, ValidationError
@@ -64,7 +70,7 @@ def _check_file(path: Path, limit: int) -> None:
 
 
 def _read_text(path: Path, limit: int) -> str:
-    descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    descriptor = open_regular_readonly(path)
     with os.fdopen(descriptor, "rb") as stream:
         if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
             raise ValidationError("任务文本必须为普通文件。")
@@ -98,12 +104,7 @@ TRANSITIONS = {
 
 
 def default_cache_dir() -> Path:
-    return Path(
-        os.environ.get(
-            "LEXTIDE_CACHE_DIR",
-            str(Path.home() / "Library/Application Support/Lextide/chunk-cache"),
-        )
-    ).expanduser()
+    return Path(os.environ.get("LEXTIDE_CACHE_DIR", str(default_chunk_cache_dir()))).expanduser()
 
 
 def _now() -> str:
@@ -111,14 +112,14 @@ def _now() -> str:
 
 
 def _write_text(path: Path, text: str) -> None:
-    with path.open("x", encoding="utf-8") as stream:
+    with path.open("x", encoding="utf-8", newline="") as stream:
         stream.write(text)
         stream.flush()
         os.fsync(stream.fileno())
 
 
 def _copy(source: Path, target: Path) -> None:
-    if source.is_symlink() or not source.is_file() or target.is_symlink():
+    if is_link_or_junction(source) or not source.is_file() or is_link_or_junction(target):
         raise ValidationError("任务文件必须为普通文件，不能是符号链接。")
     with source.open("rb") as incoming, target.open("xb") as outgoing:
         shutil.copyfileobj(incoming, outgoing, 1024 * 1024)
@@ -127,11 +128,7 @@ def _copy(source: Path, target: Path) -> None:
 
 
 def _fsync_dir(path: Path) -> None:
-    fd = os.open(path, os.O_RDONLY)
-    try:
-        os.fsync(fd)
-    finally:
-        os.close(fd)
+    sync_directory(path, fsync_fn=os.fsync)
 
 
 def _separate(task_parent: Path, cache_root: Path) -> None:
@@ -255,7 +252,7 @@ def create_task(
         }
         _bounded_json(manifest)
         atomic_json(temporary / "task.json", manifest)
-        with (temporary / "original.txt").open("rb") as original:
+        with (temporary / "original.txt").open("r+b") as original:
             os.fsync(original.fileno())
         temporary.rename(destination)
         _fsync_dir(out_dir)

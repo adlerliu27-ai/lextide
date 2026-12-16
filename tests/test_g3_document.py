@@ -169,14 +169,23 @@ def test_extreme_nonterminal_punctuation_is_rejected_without_regex_backtracking(
 
     # The supported host is macOS. This guards against accidental quadratic
     # regex backtracking, not ordinary speed variation (normal runtime < 0.1s).
-    previous = signal.signal(signal.SIGALRM, timeout)
-    signal.setitimer(signal.ITIMER_REAL, 5)
-    try:
+    if hasattr(signal, "SIGALRM"):
+        previous = signal.signal(signal.SIGALRM, timeout)
+        signal.setitimer(signal.ITIMER_REAL, 5)
+        try:
+            with pytest.raises(InputError, match="有效文本"):
+                chunk_document(prepare_document(text="A" + "." * 200_000 + "B"), "kokoro")
+        finally:
+            signal.setitimer(signal.ITIMER_REAL, 0)
+            signal.signal(signal.SIGALRM, previous)
+    else:
+        import time
+
+        started = time.monotonic()
         with pytest.raises(InputError, match="有效文本"):
             chunk_document(prepare_document(text="A" + "." * 200_000 + "B"), "kokoro")
-    finally:
-        signal.setitimer(signal.ITIMER_REAL, 0)
-        signal.signal(signal.SIGALRM, previous)
+        if time.monotonic() - started >= 5.0:
+            timeout()
 
 
 @pytest.mark.parametrize("value", [0, -1, 3001, True, 1.5, "100"])
