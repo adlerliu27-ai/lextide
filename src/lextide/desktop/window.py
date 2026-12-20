@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
-from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtCore import QEvent, QPoint, QSize, Qt, Signal
 from PySide6.QtGui import QCloseEvent, QFont, QFontDatabase, QIcon, QKeySequence, QPainter
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -154,6 +154,7 @@ class MainWindow(QMainWindow):
     closing = Signal()
     page_changed = Signal(str)
     PAGES = ("Overview", "Studio", "Library", "Listen", "Tasks", "Settings")
+    SETTINGS_TWO_COLUMN_BREAKPOINT = 1280
 
     def __init__(self) -> None:
         super().__init__()
@@ -898,8 +899,9 @@ class MainWindow(QMainWindow):
         page, layout = self._page(
             "Settings", "A quiet workspace. Clear choices about what stays here."
         )
-        layout.parentWidget().setMaximumWidth(872)  # 820 pt form + 26 pt outer margins.
-        layout.addWidget(label("Appearance", "heading"))
+        self._settings_two_column: bool | None = None
+
+        self._settings_appearance_heading = label("Appearance", "heading")
         appearance, appearance_layout = box()
         self.theme_combo = QComboBox()
         for text, value in (("Follow system", "system"), ("Light", "light"), ("Dark", "dark")):
@@ -919,12 +921,45 @@ class MainWindow(QMainWindow):
             wrap=True,
         )
         appearance_layout.addWidget(self.language_hint)
-        layout.addWidget(appearance)
+        appearance_layout.addStretch(1)
+        self._settings_appearance_card = appearance
+
+        self._settings_storage_heading = label("Privacy & storage", "heading")
+        storage, storage_layout = box()
+        self.settings_output_dir_edit = QLineEdit()
+        self.settings_output_dir_edit.setPlaceholderText(tr("Default output folder"))
+        self.settings_output_dir_button = self._add_icon(button("Choose…"), "folder")
+        storage_layout.addWidget(label("Default output folder", "heading"))
+        storage_layout.addLayout(
+            row(self.settings_output_dir_edit, self.settings_output_dir_button, stretch=0)
+        )
+        divider = QFrame()
+        divider.setFrameShape(QFrame.Shape.HLine)
+        storage_layout.addWidget(divider)
+        storage_layout.addWidget(label("Online text transmission", "heading"))
+        storage_layout.addWidget(
+            label(
+                "Ask before sending. Editing reviewed text invalidates its approval. "
+                "Offline errors never fall back to an online engine.",
+                "muted",
+                wrap=True,
+            )
+        )
+        storage_layout.addStretch(1)
+        self._settings_storage_card = storage
+
+        self._settings_primary_grid = QGridLayout()
+        self._settings_primary_grid.setContentsMargins(0, 0, 0, 0)
+        self._settings_primary_grid.setHorizontalSpacing(16)
+        self._settings_primary_grid.setVerticalSpacing(12)
+        layout.addLayout(self._settings_primary_grid)
+
         self.settings_advanced_content = QWidget()
+        self.settings_advanced_content.setObjectName("Page")
         advanced_layout = QVBoxLayout(self.settings_advanced_content)
         advanced_layout.setContentsMargins(0, 0, 0, 0)
         advanced_layout.setSpacing(12)
-        advanced_layout.addWidget(label("Media tools · required", "heading"))
+        self._settings_media_heading = label("Media tools · required", "heading")
         media, media_layout = box()
         media_layout.addWidget(
             label(
@@ -961,8 +996,10 @@ class MainWindow(QMainWindow):
             media_paths.addWidget(choose, index, 2)
         media_paths.setColumnStretch(1, 1)
         media_layout.addLayout(media_paths)
-        advanced_layout.addWidget(media)
-        advanced_layout.addWidget(label("Speech engines", "heading"))
+        media_layout.addStretch(1)
+        self._settings_media_card = media
+
+        self._settings_engines_heading = label("Speech engines", "heading")
         engines, engines_layout = box()
         engines_layout.addWidget(label("Online · Edge TTS", "heading"))
         engines_layout.addWidget(
@@ -1020,32 +1057,18 @@ class MainWindow(QMainWindow):
             Qt.TextInteractionFlag.TextSelectableByMouse
         )
         engines_layout.addWidget(self.model_install_label)
-        advanced_layout.addWidget(engines)
+        engines_layout.addStretch(1)
+        self._settings_engines_card = engines
+
+        self._settings_advanced_grid = QGridLayout()
+        self._settings_advanced_grid.setContentsMargins(0, 0, 0, 0)
+        self._settings_advanced_grid.setHorizontalSpacing(16)
+        self._settings_advanced_grid.setVerticalSpacing(12)
+        advanced_layout.addLayout(self._settings_advanced_grid)
         self.ocr_diagnostic = label("", "muted", wrap=True)
         self.ocr_diagnostic.hide()
         advanced_layout.addWidget(self.ocr_diagnostic)
-        layout.addWidget(label("Privacy & storage", "heading"))
-        storage, storage_layout = box()
-        self.settings_output_dir_edit = QLineEdit()
-        self.settings_output_dir_edit.setPlaceholderText(tr("Default output folder"))
-        self.settings_output_dir_button = self._add_icon(button("Choose…"), "folder")
-        storage_layout.addWidget(label("Default output folder", "heading"))
-        storage_layout.addLayout(
-            row(self.settings_output_dir_edit, self.settings_output_dir_button, stretch=0)
-        )
-        divider = QFrame()
-        divider.setFrameShape(QFrame.Shape.HLine)
-        storage_layout.addWidget(divider)
-        storage_layout.addWidget(label("Online text transmission", "heading"))
-        storage_layout.addWidget(
-            label(
-                "Ask before sending. Editing reviewed text invalidates its approval. "
-                "Offline errors never fall back to an online engine.",
-                "muted",
-                wrap=True,
-            )
-        )
-        layout.addWidget(storage)
+
         self.settings_advanced_toggle = disclosure(
             "Advanced diagnostics", self.settings_advanced_content
         )
@@ -1054,7 +1077,7 @@ class MainWindow(QMainWindow):
         advanced_header.addStretch()
         layout.addLayout(advanced_header)
         layout.addWidget(self.settings_advanced_content)
-        layout.addStretch()
+        layout.addStretch(1)
         self.settings_footer = QFrame()
         self.settings_footer.setObjectName("SettingsFooter")
         save_layout = QHBoxLayout(self.settings_footer)
@@ -1067,7 +1090,60 @@ class MainWindow(QMainWindow):
         save_layout.addWidget(self.settings_reset_button)
         save_layout.addWidget(self.settings_save_button)
         page.layout().addWidget(self.settings_footer)
+        self._update_settings_layout(self.width())
         return page
+
+    @staticmethod
+    def _reflow_settings_pair(
+        grid: QGridLayout,
+        first_heading: QWidget,
+        first_card: QWidget,
+        second_heading: QWidget,
+        second_card: QWidget,
+        *,
+        two_column: bool,
+        column_stretches: tuple[int, int] = (1, 1),
+    ) -> None:
+        for widget in (first_heading, first_card, second_heading, second_card):
+            grid.removeWidget(widget)
+        if two_column:
+            grid.addWidget(first_heading, 0, 0)
+            grid.addWidget(second_heading, 0, 1)
+            grid.addWidget(first_card, 1, 0)
+            grid.addWidget(second_card, 1, 1)
+            grid.setColumnStretch(0, column_stretches[0])
+            grid.setColumnStretch(1, column_stretches[1])
+        else:
+            grid.addWidget(first_heading, 0, 0)
+            grid.addWidget(first_card, 1, 0)
+            grid.addWidget(second_heading, 2, 0)
+            grid.addWidget(second_card, 3, 0)
+            grid.setColumnStretch(0, 1)
+            grid.setColumnStretch(1, 0)
+
+    def _update_settings_layout(self, window_width: int | None = None) -> None:
+        width = self.width() if window_width is None else window_width
+        two_column = width >= self.SETTINGS_TWO_COLUMN_BREAKPOINT
+        if two_column != self._settings_two_column:
+            self._settings_two_column = two_column
+            self._reflow_settings_pair(
+                self._settings_primary_grid,
+                self._settings_appearance_heading,
+                self._settings_appearance_card,
+                self._settings_storage_heading,
+                self._settings_storage_card,
+                two_column=two_column,
+                column_stretches=(5, 6),
+            )
+            self._reflow_settings_pair(
+                self._settings_advanced_grid,
+                self._settings_media_heading,
+                self._settings_media_card,
+                self._settings_engines_heading,
+                self._settings_engines_card,
+                two_column=two_column,
+                column_stretches=(1, 1),
+            )
 
     def _player(self) -> QFrame:
         frame = QFrame()
@@ -1184,17 +1260,21 @@ class MainWindow(QMainWindow):
             control.setChecked(page == name)
         if name != "Listen" and self.focus_check.isChecked():
             self.focus_check.setChecked(False)
+        if name == "Settings":
+            self._update_settings_layout(self.width())
         self._refresh_icons()
         self.page_changed.emit(name)
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
-        compact_studio = event.size().width() < 1080
+        width = event.size().width()
+        compact_studio = width < 1080
         self.studio_intro.setVisible(not compact_studio)
         self.preview_badge.setText(
             tr("Not yet applied") if compact_studio else tr("Preview — not yet applied")
         )
-        self.library_table.setColumnHidden(4, event.size().width() < 1040)
+        self.library_table.setColumnHidden(4, width < 1040)
+        self._update_settings_layout(width)
 
     def showEvent(self, event) -> None:
         super().showEvent(event)
@@ -1295,7 +1375,10 @@ class MainWindow(QMainWindow):
         scroller = self.pages["Settings"].findChild(QScrollArea)
         if scroller is not None:
             scroller.widget().layout().activate()
-            scroller.verticalScrollBar().setValue(self.settings_advanced_toggle.geometry().top())
+            QApplication.sendEvent(scroller.widget(), QEvent(QEvent.Type.LayoutRequest))
+            QApplication.sendEvent(scroller, QEvent(QEvent.Type.LayoutRequest))
+            target_y = self.settings_advanced_toggle.mapTo(scroller.widget(), QPoint(0, 0)).y()
+            scroller.verticalScrollBar().setValue(target_y)
 
     def _update_character_count(self) -> None:
         self.character_count_label.setText(
