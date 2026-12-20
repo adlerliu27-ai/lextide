@@ -84,6 +84,26 @@ def file_hashes(root):
     }
 
 
+def test_speed_changes_keep_bilingual_session_and_synthesis_unchanged(desktop):
+    app, window, control = desktop
+    load_session(window, control)
+    app.processEvents()
+    before_files = file_hashes(control.root)
+    synthesis_rate = window.rate_spin.value()
+    player = control.player
+    combo = window.playback_rate_combo
+    for rate in (0.75, 0.8, 0.9, 1.0, 1.25, 1.5, 2.0):
+        combo.setCurrentIndex(combo.findData(rate))
+        app.processEvents()
+        assert player.media.playbackRate() == pytest.approx(rate, abs=1e-5)
+        assert window.rate_spin.value() == synthesis_rate
+        # Media positions are already in the original SRT time base, including cue gaps.
+        for position, cue in ((99, -1), (100, 0), (1999, 0), (2000, -1), (2100, 1), (5000, -1)):
+            player.media.positionChanged.emit(position)
+            assert window.transcript_list.property("active_cue") == cue
+        assert file_hashes(control.root) == before_files
+
+
 def test_unloaded_state_lives_in_transcript_and_library_is_actionable(desktop):
     app, w, c = desktop
     assert w.transcript_stack.currentWidget() is w.transcript_empty
