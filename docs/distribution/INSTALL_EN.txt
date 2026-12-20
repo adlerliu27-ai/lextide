@@ -1,31 +1,36 @@
-Lextide 0.11.0  /  Apple silicon  /  Ad-hoc · Unnotarized Early Access
+Lextide 0.12.0 · Apple silicon arm64 · Early Access
 AD_HOC_DEVELOPMENT_ONLY
 NOT_DEVELOPER_ID_SIGNED
 NOTARIZATION_NOT_PERFORMED
 
-Internal testing only. This Apple silicon build requires macOS 26 or later.
-Tested locally on 27.2.1. Gatekeeper may block the first launch.
- The publisher has no Developer ID signature on this build.
-Apple has not notarized it. A local checksum alone cannot establish who made it.
+Requires macOS 26.0 or later. Tested on 27.2.1 with an additional launch
+check on 27.3. The minimum version has not been tested on a physical Mac.
+This app is ad-hoc signed, without Developer ID or Apple notarization.
 
-1. Confirm the source and compare the entire SHA-256 with a trusted release
-   record. In Terminal, run shasum -a 256 Lextide-0.11.0-macOS-arm64.dmg
-   in the download folder. Stop on any mismatch.
-2. Open the DMG. Read the notices and source information in Read Me.
-   If you already have Lextide, do not replace it. For internal testing, copy
-   the app to a new folder and use the isolated test procedure in the handoff.
-   On a clean Mac, drag Lextide to Applications. Eject the image.
-3. Open the copied app. If macOS cannot verify the developer, cancel and
-   check the source again. Only if you trust this exact copy, go to System
-   Settings > Privacy & Security and choose Open Anyway if offered. Confirm
-   the prompt. If the option is absent or restricted by policy, stop.
-   Never remove quarantine or turn off Gatekeeper. If the app is flagged as damaged, changed or malicious, stop.
-   Keep system protections enabled. See https://support.apple.com/en-us/102445
-4. Configure external FFmpeg and ffprobe in Settings for audio export. Qt
-   playback libraries do not supply those commands. Tesseract needs its own
-   language data. Apple Vision uses the local system framework. Review OCR
-   before adopting it. Kokoro needs a separate runtime, model and voices.
-   Edge sends text online only with your explicit approval.
+1. Download the DMG from the project release. In the download directory,
+   run the command below. Compare the full result with SHA256SUMS.
+   The original INSTALL attachments and image quote an obsolete digest.
 
-To remove this copy, quit it and move only the copied app to Trash. Keep
-the data, audio and task folders unless you have backed them up separately.
+https://github.com/adlerliu27-ai/lextide/releases/tag/v0.12.0
+https://github.com/adlerliu27-ai/lextide/releases/download/v0.12.0/SHA256SUMS
+
+shasum -a 256 Lextide-0.12.0-macOS-arm64.dmg
+539a36804b62e9b890f1327f5bfd567ab4cb895369ae8c2249f2a14487edd3a8
+
+2. Stop on a mismatch, an untrusted source or any damage or malware warning.
+   A matching digest verifies file contents, not publisher identity.
+   Open the DMG and drag Lextide to Applications. Keep an existing copy
+   and your data backed up. Eject the image and open the copied app.
+3. Gatekeeper rejected this build in assessment. If macOS cannot verify
+   the developer, cancel. Only if you trust this verified copy, select
+   System Settings > Privacy & Security > Open Anyway for Lextide, if
+   offered, and confirm. Stop if unavailable or restricted by policy.
+   Never turn off Gatekeeper, remove quarantine or change system permissions.
+   https://support.apple.com/en-us/102445
+4. The app can open on its own. Configure external FFmpeg and ffprobe for
+   export and verification, Tesseract and language data for OCR, or Apple
+   Vision on macOS. Kokoro needs its own runtime, model and voices.
+   Edge sends text to Microsoft only with your approval for each run.
+
+See the release page for the corrected source identifiers. To uninstall,
+quit the app and move only the copied app to Trash. Keep your task folders.

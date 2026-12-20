@@ -1,25 +1,31 @@
-Lextide 0.11.0  /  Apple 芯片 Mac  /  Ad-hoc · Unnotarized Early Access
+Lextide 0.12.0 · Apple silicon arm64 · Early Access
 AD_HOC_DEVELOPMENT_ONLY
 NOT_DEVELOPER_ID_SIGNED
 NOTARIZATION_NOT_PERFORMED
 
-仅供内部测试。此包要求 Apple 芯片和 macOS 26 或更新版本，实测系统为 27.2.1。
-Gatekeeper 可能阻止首次启动。此版本采用本地临时签名，未使用 Developer ID，也未经过 Apple 公证。
-单独一份校验和无法证明发布者身份。
+适用于 Apple 芯片 Mac，声明最低系统为 macOS 26.0。已在 27.2.1 测试，
+另在 27.3 检查过启动。尚未在 26.0 实机验证。
+本版采用 Ad-hoc 签名，没有 Developer ID 签名，未通过 Apple 公证。
 
-1. 确认来源可信。在下载目录打开终端，执行
-   shasum -a 256 Lextide-0.11.0-macOS-arm64.dmg
-   与可信渠道给出的完整 SHA-256 逐位比对。不一致时停止安装。
-2. 打开磁盘映像，阅读 Read Me 中的许可和源码说明。已有 Lextide 时请勿覆盖。
-   内部复测请复制到全新目录，按交接说明隔离测试数据。
-   在没有旧版的测试机上，可将左侧 Lextide 拖到右侧 Applications，然后推出映像。
-3. 打开复制后的应用。如果系统无法验证开发者，先取消并重新核对来源。仅在你信任
-   这份文件时，前往“系统设置”中的“隐私与安全性”，若出现“仍要打开”，
-   可手动选择并完成系统确认。未显示此选项或设备受管理限制时请停止。
-   请勿移除下载隔离标记或关闭 Gatekeeper。如果提示已损坏、被篡改或存在恶意软件，请停止。
-   保持系统安全防护开启。Apple 指南 https://support.apple.com/zh-cn/102445
-4. 音频导出需要在设置中配置外部 FFmpeg 和 ffprobe。Qt 播放库不提供这两个命令。
-   Tesseract 需要另备语言数据，Apple Vision 使用本机系统框架。采用识别结果前请核对。
-   Kokoro 另需运行环境、模型和音色。Edge 仅在你明确同意后在线发送正文。
+1. 在下方项目发布页下载 DMG 和 SHA256SUMS。在终端进入下载目录，
+   执行下方命令，逐位核对全部 64 位摘要。原安装说明及镜像内的旧校验值有误。
 
-卸载时先退出，只把这次复制的 App 移至废纸篓。请保留任务、音频和其他数据。
+https://github.com/adlerliu27-ai/lextide/releases/tag/v0.12.0
+https://github.com/adlerliu27-ai/lextide/releases/download/v0.12.0/SHA256SUMS
+
+shasum -a 256 Lextide-0.12.0-macOS-arm64.dmg
+539a36804b62e9b890f1327f5bfd567ab4cb895369ae8c2249f2a14487edd3a8
+
+2. 摘要不符、来源不明或系统提示软件损坏、含恶意内容时，请停止安装。
+   摘要只能核对文件内容，无法证明发布者身份。打开 DMG，将 Lextide
+   拖入「应用程序」。已有旧版时先保留副本并备份数据。推出镜像后打开副本。
+3. 本版的 Gatekeeper 评估结果为拒绝。若系统提示无法验证开发者，先取消。
+   仅在核验文件并信任来源后，才可前往「系统设置」→「隐私与安全性」，
+   在系统提供时为 Lextide 选择「仍要打开」并确认。若无选项或受管理策略限制，
+   请停止。不要关闭 Gatekeeper、移除隔离属性或更改系统权限。
+   https://support.apple.com/en-us/102445
+4. 应用可独立启动。导出及验证需另配 FFmpeg 和 ffprobe。图片识别可另装
+   Tesseract 及语言数据，或选用系统 Apple Vision。离线 Kokoro 需独立运行环境、
+   模型和音色。每次在线使用 Edge 都要经你授权才会将正文发送给 Microsoft。
+
+对应源码的更正信息见发布页。卸载时先退出，只将应用副本移至废纸篓，保留任务目录。

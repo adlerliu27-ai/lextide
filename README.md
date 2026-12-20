@@ -1,31 +1,27 @@
 # Lextide <img src="src/lextide/desktop/assets/brand/lextide-symbol-editable.svg" width="64" height="64" alt="Lextide logo" />
 
-**Turn reading material into English listening practice on macOS.** Import a document or paste a screenshot, review the text in Studio, then create an MP3 and sentence-level SRT subtitles. In Listen, follow the current sentence or click another one to hear it again.
+**A text-to-speech and listening studio for English practice.**
 
-Choose **Microsoft Edge TTS (online)** to send the reviewed text with your approval for that run, or **Kokoro (offline)** to generate speech on your Mac after installing its runtime and model. The interface is available in English and 简体中文. You can also import your own Chinese subtitles and read both languages together.
+Turn a document, a screenshot or a passage into speech with sentence-level subtitles. Review the text in Studio, then follow the recording in Listen or replay a sentence at your own pace.
 
-[Run from source](#run-from-source-on-macos) · [Explore the repository](#repository-guide) · [中文教程](docs/LEARNING_GUIDE_ZH.md) · [English tutorial](docs/LEARNING_GUIDE_EN.md)
+**v0.12.0** · Apple silicon (arm64) · Early Access · [MIT source code](LICENSE)
 
-**0.11.0 release candidate** · [What's changed](docs/release/RELEASE_NOTES_0_11_0.md) · [v0.10.0](https://github.com/adlerliu27-ai/lextide/releases/tag/v0.10.0) remains the latest tagged source release. This candidate is for local testing. No prebuilt app is distributed.
+**[Download for macOS](https://github.com/adlerliu27-ai/lextide/releases/download/v0.12.0/Lextide-0.12.0-macOS-arm64.dmg)**　·　[Release Notes](https://github.com/adlerliu27-ai/lextide/releases/tag/v0.12.0)　·　[Source & Learning Guides](#source-and-learning-guides)
 
-[Mac test image instructions](docs/distribution/INSTALL_EN.txt) · [中文安装说明](docs/distribution/INSTALL_ZH.txt) · [Windows packaging status](packaging/windows/README.md) · [Brand learning resources](docs/brand/README.md)
+[中文安装说明](docs/distribution/INSTALL_ZH.txt) · [中文 Python 教程](docs/LEARNING_GUIDE_ZH.md) · [Windows x64 downloads](https://github.com/adlerliu27-ai/lextide/releases/tag/v0.12.0)
 
-## Repository guide
+> **Before opening the DMG** · This build is ad-hoc signed and unnotarized. Use the [current checksums](https://github.com/adlerliu27-ai/lextide/releases/download/v0.12.0/SHA256SUMS). The packaged installation notes quote an older checksum. [See the corrections](docs/distribution/RELEASE_NOTES.md).
 
-| Path | What you'll find |
-| --- | --- |
-| [`src/lextide/`](src/lextide/) | The application. Start with [the desktop interface](src/lextide/desktop/), [speech engines](src/lextide/engines/) or [long-document processing](src/lextide/longform/). |
-| [`examples/`](examples/) | Short and long English passages, plus a [paired English passage](examples/bilingual_english.txt) and [Chinese subtitles](examples/bilingual_chinese.txt) for trying bilingual playback. |
-| [`docs/`](docs/) | Guides to [text preparation](docs/TEXT_PREPARATION.md) and [Chinese subtitles](docs/BILINGUAL_SUBTITLES.md) (both in Chinese), OCR test results and release notes. |
-| [`offline-runtime/`](offline-runtime/) | The separate Python 3.13 environment and locked dependencies for Kokoro. See [offline setup](#online-and-offline-engines) for the model installation step. |
-| [`scripts/`](scripts/) | Build the macOS app, run OCR benchmarks and check the packaged interface. |
-| [`packaging/macos/`](packaging/macos/) | The PyInstaller build specification, app launcher and bundled license notices. |
-| [`tests/`](tests/) | Regression tests for text review, audio, subtitle timing, OCR, desktop interaction and task recovery. |
-| [`.github/workflows/`](.github/workflows/) | The [GitHub Actions workflow](.github/workflows/ci.yml) that checks code style and runs offline tests. |
+把英文文档、截图或段落变成可以逐句跟读的音频。先核对正文，再选用本地 Kokoro 或经你逐次授权的在线 Edge 语音。**请用发布页的 SHA256SUMS 核对下载文件**，安装包附带的旧校验值有误。
 
-At the root, [`pyproject.toml`](pyproject.toml) defines the package and CLI, [`.python-version`](.python-version) selects the development interpreter, [`uv.lock`](uv.lock) pins dependencies, and [`.gitignore`](.gitignore) excludes generated and local files. For contributions, start with [CONTRIBUTING.md](CONTRIBUTING.md). For reuse, see the [MIT code license](LICENSE), [asset terms](ASSETS_LICENSE.md), [trademark policy](TRADEMARKS.md) and [third-party notices](THIRD_PARTY_NOTICES.md).
+## What’s new in v0.12.0
 
-## Studio and Listen
+- **More reliable online reading.** Requests sharing a coordination directory use bounded retries and a shared cooldown after rate limits. A 403 stops the request.
+- **Better paragraph breaks.** Semantic chunking v2 keeps a question together with its answer when they fit. On a 50-pair benchmark, split pairs fell from four to zero. Older tasks retain their original plan.
+- **Safer recovery.** Audio and subtitle checks reject incomplete responses before caching. Retry a failed chunk, reuse verified audio and export MP3 and SRT together through the atomic export workflow.
+- **Clearer storage errors.** If a task or cache path includes a symbolic link, Lextide suggests a physical directory.
+
+## Studio & Listen
 
 | Studio · prepare the passage | Listen · follow the recording |
 | --- | --- |
@@ -50,11 +46,29 @@ At the root, [`pyproject.toml`](pyproject.toml) defines the package and CLI, [`.
 2. **Choose a voice and generate.** Studio shows the resolved engine, voice and speaking rate, including in Auto mode. Available American voices include Guy and Aria on Edge, and Michael and Heart on Kokoro. Long jobs support pause, cancel and resume. A failed offline run never switches to online synthesis.
 3. **Listen sentence by sentence.** Play the local MP3 with its timed transcript. Click a sentence to seek, press Space to play or pause, or use Cmd+Shift+F for Focus View. Import an existing Chinese TXT or SRT to add a second line under each English cue. Edits to the Chinese text leave the English SRT and audio intact.
 
-Scanned-PDF OCR, built-in screen capture, automatic translation, word-level alignment, cloud accounts, auto-updates and Windows packaging are outside the current feature set. For a scanned page, you can import a PNG or JPEG of the text.
+## Install on macOS
+
+Apple silicon · macOS 26.0 minimum declared · tested on 27.2.1, with a launch check on 27.3. Testing on 26.0 is still outstanding. The app has no Developer ID signature or Apple notarization. Gatekeeper may block it.
+
+1. In the folder containing the download, run `shasum -a 256 Lextide-0.12.0-macOS-arm64.dmg`.
+2. Compare all 64 characters with `539a36804b62e9b890f1327f5bfd567ab4cb895369ae8c2249f2a14487edd3a8`. Stop if anything differs.
+3. Open the disk image, copy Lextide to Applications and eject the image. Keep any existing copy until you have a backup. If macOS blocks launch, follow the [installation guide](docs/distribution/INSTALL_EN.txt). Keep Gatekeeper enabled.
+
+| To use | Install separately |
+| --- | --- |
+| MP3 export and verification | FFmpeg and ffprobe command-line tools |
+| Local image OCR | Tesseract and language data, or use Apple Vision on macOS |
+| Offline voices | Kokoro runtime, model and voice files |
+
+The app opens without a separate Python installation. Edge needs a network connection and approval for each run. The [Windows release](https://github.com/adlerliu27-ai/lextide/releases/tag/v0.12.0) has its own installation instructions and build commit.
+
+## Source and learning guides
+
+[Download the macOS build source](https://github.com/adlerliu27-ai/lextide/releases/download/v0.12.0/Lextide-0.12.0-source.zip) · [English Python guide](docs/LEARNING_GUIDE_EN.md) · [中文 Python 教程](docs/LEARNING_GUIDE_ZH.md) · [Repository guide](#repository-guide)
+
+The [v0.12.0 tag](https://github.com/adlerliu27-ai/lextide/tree/v0.12.0) matches the macOS app. Its version test still expects 0.11.0. [The test fix](https://github.com/adlerliu27-ai/lextide/commit/9a9c537bfc48aa3f2533619d13ee70105c38a93e) and Windows support landed later on `main`.
 
 ## Run from source on macOS
-
-The native development bundle is built for **Apple Silicon (arm64)**; current acceptance evidence is from macOS 27.2.1. This arm64 build requires macOS 26 or later because of the deployment target of the bundled Python bindings. The minimum itself has not been tested. This restriction applies to this bundle, not every source installation.
 
 Install Python **3.12–3.14**, [uv](https://docs.astral.sh/uv/getting-started/installation/) and FFmpeg/ffprobe using your preferred trusted source. Python 3.13 is a useful choice if you also plan to install Kokoro's separate runtime. No administrator permissions are requested by Lextide.
 
@@ -70,6 +84,9 @@ The GUI uses `~/Library/Application Support/Lextide/desktop`. For an isolated tr
 ```bash
 .venv/bin/lextide gui --data-dir "$PWD/.artifacts/my-trial"
 ```
+
+<details>
+<summary>Studio, OCR, subtitles, voice setup and command-line examples</summary>
 
 `--data-dir` selects a different local workspace, including its preferences, Library roots and Chinese subtitle attachments. An isolated trial may therefore show an empty Library; it does not delete exports in the normal workspace. Use the original data directory or choose the existing export folder in Library. This explains the workspace difference recorded as `OBS-G7-4`.
 
@@ -153,17 +170,22 @@ The old `tts-studio` alias remains available. CLI output and persisted diagnosti
 
 Use Ctrl-C for safe pause; `tasks cancel` persists a cancellation request. Resuming online tasks requires **fresh** online permission and text review. GUI text preparation is optional and does not silently alter CLI input. Use `--help` on a subcommand for supported limits and options.
 
+</details>
+
+<details>
+<summary>Build a development app, run tests and explore the code</summary>
+
 ## Development bundle
 
 ```bash
 uv sync --frozen --extra desktop --group dev --group bundle
-.venv/bin/python scripts/build_macos.py --output "$PWD/.artifacts/build-0.11.0"
-open "$PWD/.artifacts/build-0.11.0/dist/Lextide.app"
+.venv/bin/python scripts/build_macos.py --output "$PWD/.artifacts/build-0.12.0"
+open "$PWD/.artifacts/build-0.12.0/dist/Lextide.app"
 ```
 
 The output directory must be new. The builder records the commit, source hashes, bundle inventory and ZIP SHA-256. Python, Qt, icons and translation resources are bundled; **FFmpeg command-line tools and Kokoro runtime/models remain external**. No data belongs inside `.app/Contents`.
 
-This is an ad-hoc development bundle: **SIGNING_PENDING / NOTARIZATION_PENDING / LICENSE_REVIEW_PENDING**. Gatekeeper may block it; it is not a signed/notarized public installer. Source publication does not require buying Apple Developer Program. See [build/install/runtime guidance](docs/release/G5_RELEASE.md) and [license audit](docs/release/G5_LICENSE_AUDIT.md). Do not disable system protection to test distribution.
+Local builds use ad-hoc signing. Keep system protections enabled.
 
 ### How the macOS integration works
 
@@ -219,18 +241,37 @@ Start reading with the [Python learning guide](docs/LEARNING_GUIDE.md), then the
 - [`longform/`](src/lextide/longform): chunks, cache, durable tasks and PCM assembly.
 - [`audio.py`](src/lextide/audio.py), [`subtitles.py`](src/lextide/subtitles.py): integrity and timing validation.
 
-## Privacy, licenses and limits
+</details>
+
+## Repository guide
+
+| Path | What you'll find |
+| --- | --- |
+| [`src/lextide/`](src/lextide/) | The application. Start with [the desktop interface](src/lextide/desktop/), [speech engines](src/lextide/engines/) or [long-document processing](src/lextide/longform/). |
+| [`examples/`](examples/) | Short and long English passages, plus a [paired English passage](examples/bilingual_english.txt) and [Chinese subtitles](examples/bilingual_chinese.txt) for trying bilingual playback. |
+| [`docs/`](docs/) | Guides to [text preparation](docs/TEXT_PREPARATION.md) and [Chinese subtitles](docs/BILINGUAL_SUBTITLES.md) (both in Chinese), OCR test results and release notes. |
+| [`offline-runtime/`](offline-runtime/) | The separate Python 3.13 environment and locked dependencies for Kokoro. See [offline setup](#online-and-offline-engines) for the model installation step. |
+| [`scripts/`](scripts/) | Build the macOS app, run OCR benchmarks and check the packaged interface. |
+| [`packaging/macos/`](packaging/macos/) | The PyInstaller build specification, app launcher and bundled license notices. |
+| [`tests/`](tests/) | Regression tests for text review, audio, subtitle timing, OCR, desktop interaction and task recovery. |
+| [`.github/workflows/`](.github/workflows/) | The [GitHub Actions workflow](.github/workflows/ci.yml) that checks code style and runs offline tests. |
+
+At the root, [`pyproject.toml`](pyproject.toml) defines the package and CLI, [`.python-version`](.python-version) selects the development interpreter, [`uv.lock`](uv.lock) pins dependencies, and [`.gitignore`](.gitignore) excludes generated and local files. For contributions, start with [CONTRIBUTING.md](CONTRIBUTING.md). For reuse, see the [MIT code license](LICENSE), [asset terms](ASSETS_LICENSE.md), [trademark policy](TRADEMARKS.md) and [third-party notices](THIRD_PARTY_NOTICES.md).
+
+## Privacy and licensing
 
 OCR images, original documents, Chinese subtitle attachments, cached audio and exports stay on your computer. If you choose Edge, Studio shows the exact reading text, SHA-256, voice and rate before sending the approved text and voice settings to Microsoft. The consent box starts unchecked for each run. Changing the draft or settings invalidates that approval. Resuming an online task requires fresh approval for the saved task's text, even if the editor now shows a different passage. Lextide has no telemetry. Task folders and diagnostic records can contain private text.
 
 `.artifacts`, virtual environments, models, audio, app bundles and local handoffs are excluded from source publication. Integrity hashes detect changes but are not signatures against simultaneous malicious changes to both file and manifest. New clean-text metadata lives in an optional `document-review.json` field; historical schema 1/2/3 artifacts remain readable.
 
-**Code license:** [MIT](LICENSE) — Copyright (c) 2026 Mingjia Liu. You may use, study, modify, redistribute and commercially use the original project code under MIT.
+- **Software** · [MIT](LICENSE) · Copyright (c) 2026 Mingjia Liu. The source code may be used commercially under MIT.
+- **Brand** · [Download the learning pack](https://github.com/adlerliu27-ai/lextide/releases/download/v0.12.0/Lextide-Brand-Learning-Pack.zip) for personal study, research and non-commercial education. The name and logo have [separate terms](ASSETS_LICENSE.md) and a [brand policy](TRADEMARKS.md). Contact mingjial@smu.edu for prior written permission for commercial branding. Functional UI icons and design tokens retain their existing licenses.
+- **Third parties** · [Notices](THIRD_PARTY_NOTICES.md) · [Asset manifest](docs/release/ASSET_RELEASE_MANIFEST.md) · [Source and notice corrections for v0.12.0](docs/distribution/RELEASE_NOTES.md). Each dependency retains its own terms.
 
-**Brand and artwork:** the Lextide name, application icon and brand symbol are **not** MIT-licensed. They are reserved under [TRADEMARKS.md](TRADEMARKS.md) and [ASSETS_LICENSE.md](ASSETS_LICENSE.md): personal and non-commercial educational use is permitted, commercial use as another product's brand needs written permission. Functional UI icons and design tokens are MIT-compatible so the interface stays reusable.
+## About the project
 
-**Third-party material** keeps its own terms — see [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES.md) and the per-file [asset release manifest](docs/release/ASSET_RELEASE_MANIFEST.md). Optional downloads do not remove GPL/LGPL or model-license obligations.
+[Mingjia Liu](https://github.com/adlerliu27-ai) created and maintains Lextide to explore Python, software engineering and English listening practice. Codex, DeepSeek and Antigravity assist with development, testing and code review.
 
-Author: **Mingjia Liu** · Contact: **mingjial@smu.edu** · GitHub: <https://github.com/adlerliu27-ai>
+Automatic translation remains a future possibility. Lextide does not install a translation service or model.
 
-Automatic translation remains future work. Any future online translation needs its own explicit upload permission. No translation service or model is installed by Lextide.
+[Report an issue](https://github.com/adlerliu27-ai/lextide/issues) with the app version, operating system and steps to reproduce. Please remove personal text, file paths and credentials.
