@@ -25,6 +25,7 @@ ROOT_FILES = {
     "LICENSE",
     "TRADEMARKS.md",
     "ASSETS_LICENSE.md",
+    "BRAND_LEARNING_LICENSE.md",
 }
 SOURCE_ROOTS = {
     "src",
@@ -75,7 +76,16 @@ SOURCE_SUFFIXES = {
     ".rst",
     ".sh",
 }
-REVIEWED_DOCUMENT_IMAGES = {"docs/images/g6-english.png", "docs/images/g6-chinese.png"}
+REVIEWED_DOCUMENT_IMAGES = {
+    "docs/images/g6-english.png",
+    "docs/images/g6-chinese.png",
+    "docs/images/carbon/focus.png",
+    "docs/images/carbon/listen.png",
+    "docs/images/carbon/ocr-review.png",
+    "docs/images/carbon/overview-zh-dark.png",
+    "docs/images/carbon/overview.png",
+    "docs/images/carbon/studio.png",
+}
 EXCLUDED_SUFFIXES = {
     ".html",
     ".htm",
