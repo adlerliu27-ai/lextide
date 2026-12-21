@@ -21,11 +21,11 @@ Local links work in a complete source checkout. Downloads, GitHub and external r
 
 ## Contribute · 参与贡献
 
-**EN** · With Git and a locked environment, [run local checks and file a minimal report](../CONTRIBUTING.md). See [unreleased changes](CHANGELOG.md) and the [source map](USAGE.md#repository-guide). [Early release checklists](release/GITHUB_OPEN_SOURCE_CHECKLIST.md) describe historical reviews. 历史发布清单仅作参考，当前测试范围见贡献指南。
+**EN** · With Git and a locked environment, [run local checks and file a minimal report](../CONTRIBUTING.md). See [Mac r2 changes](CHANGELOG.md) and the [source map](USAGE.md#repository-guide). [Early release checklists](release/GITHUB_OPEN_SOURCE_CHECKLIST.md) describe historical reviews. 历史发布清单仅作参考，当前测试范围见贡献指南。
 
 ## FAQ
 
-**Where are 0.8× and 0.9×?** Use the [development checkout](../README.md#run-from-source-on-macos). The v0.12.0 downloads still have the earlier controls. 新倍率需运行开发源码。
+**Where are 0.8× and 0.9×?** Use the [Mac r2 download](../README.md#download) or [run from source](../README.md#run-from-source-on-macos). Mac r2 和当前源码已包含这两档速度。Windows 安装包本次未更新。
 
 **Why is my Library empty?** A new `--data-dir` has separate preferences and Library roots. Reopen the original workspace or select the original export folder. 换工作区不会删除原有导出。
 

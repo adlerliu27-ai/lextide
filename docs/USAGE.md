@@ -12,10 +12,10 @@ Run commands from the repository root. These shell examples assume macOS. For Wi
 
 ## Install on macOS
 
-Apple silicon · macOS 26.0 minimum declared · tested on 27.2.1, with a launch check on 27.3. Testing on 26.0 is still outstanding. The app has no Developer ID signature or Apple notarization. Gatekeeper may block it.
+[Download Mac r2](https://github.com/adlerliu27-ai/lextide/releases/download/v0.12.0/Lextide-0.12.0-r2-macOS-arm64.dmg) · Apple silicon · macOS 26.0 minimum declared · tested on 27.3. Testing on 26.0 is still outstanding. The app has no Developer ID signature or Apple notarization. Gatekeeper may block it.
 
-1. In the folder containing the download, run `shasum -a 256 Lextide-0.12.0-macOS-arm64.dmg`.
-2. Compare all 64 characters with `539a36804b62e9b890f1327f5bfd567ab4cb895369ae8c2249f2a14487edd3a8`. Stop if anything differs.
+1. In the folder containing the download, run `shasum -a 256 Lextide-0.12.0-r2-macOS-arm64.dmg`.
+2. Compare all 64 characters with `37d7bcdb8dc4760c8a31c1cfdd49c6bdfd30ff9a70092b0f6eca60bc995aab42`. Stop if anything differs.
 3. Open the disk image, copy Lextide to Applications and eject the image. Keep any existing copy until you have a backup. If macOS blocks launch, follow the [installation guide](distribution/INSTALL_EN.txt). Keep Gatekeeper enabled.
 
 | To use | Install separately |
@@ -28,9 +28,9 @@ The app opens without a separate Python installation. Edge needs a network conne
 
 ## Source and learning guides
 
-[Download the macOS build source](https://github.com/adlerliu27-ai/lextide/releases/download/v0.12.0/Lextide-0.12.0-source.zip) · [English Python guide](LEARNING_GUIDE_EN.md) · [中文 Python 教程](LEARNING_GUIDE_ZH.md) · [Repository guide](#repository-guide)
+[Download the macOS build source](https://github.com/adlerliu27-ai/lextide/releases/download/v0.12.0/Lextide-0.12.0-r2-source.zip) · [English Python guide](LEARNING_GUIDE_EN.md) · [中文 Python 教程](LEARNING_GUIDE_ZH.md) · [Repository guide](#repository-guide)
 
-The [v0.12.0 tag](https://github.com/adlerliu27-ai/lextide/tree/v0.12.0) matches the macOS app. Its version test still expects 0.11.0. [The test fix](https://github.com/adlerliu27-ai/lextide/commit/9a9c537bfc48aa3f2533619d13ee70105c38a93e) and Windows support landed later on `main`.
+The [v0.12.0 tag](https://github.com/adlerliu27-ai/lextide/tree/v0.12.0) matches the original Mac app. Use [`1943f95f`](https://github.com/adlerliu27-ai/lextide/commit/1943f95f08aa26332500f3b80f8068cfeff669a1) for Mac r2. Its version test still expects 0.11.0. [The test fix](https://github.com/adlerliu27-ai/lextide/commit/9a9c537bfc48aa3f2533619d13ee70105c38a93e) and Windows support landed later on `main`.
 
 ## Run from source on macOS
 

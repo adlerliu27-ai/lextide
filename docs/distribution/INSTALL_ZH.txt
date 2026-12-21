@@ -1,20 +1,21 @@
-Lextide 0.12.0 · Apple silicon arm64 · Early Access
+Lextide 0.12.0 · macOS r2 · Apple silicon arm64 · Early Access
+BuildCommit 1943f95f08aa26332500f3b80f8068cfeff669a1
 AD_HOC_DEVELOPMENT_ONLY
 NOT_DEVELOPER_ID_SIGNED
 NOTARIZATION_NOT_PERFORMED
 
-适用于 Apple 芯片 Mac，声明最低系统为 macOS 26.0。已在 27.2.1 测试，
-另在 27.3 检查过启动。尚未在 26.0 实机验证。
-本版采用 Ad-hoc 签名，没有 Developer ID 签名，未通过 Apple 公证。
+适用于 Apple 芯片 Mac，声明最低 macOS 26.0。本次在 27.3 上测试，
+尚未在 26.0 实机验证。采用 ad-hoc 签名，无 Developer ID 签名及 Apple 公证。
 
-1. 在下方项目发布页下载 DMG 和 SHA256SUMS。在终端进入下载目录，
-   执行下方命令，逐位核对全部 64 位摘要。原安装说明及镜像内的旧校验值有误。
+1. 下载 r2 镜像。在终端进入下载目录，执行下方命令，逐位比对发布页
+   或下载清单中该 r2 文件名对应的 64 位摘要。镜像内清单仅用于内部文件。
 
 https://github.com/adlerliu27-ai/lextide/releases/tag/v0.12.0
+https://github.com/adlerliu27-ai/lextide/releases/download/v0.12.0/Lextide-0.12.0-r2-macOS-arm64.dmg
 https://github.com/adlerliu27-ai/lextide/releases/download/v0.12.0/SHA256SUMS
 
-shasum -a 256 Lextide-0.12.0-macOS-arm64.dmg
-539a36804b62e9b890f1327f5bfd567ab4cb895369ae8c2249f2a14487edd3a8
+shasum -a 256 Lextide-0.12.0-r2-macOS-arm64.dmg
+37d7bcdb8dc4760c8a31c1cfdd49c6bdfd30ff9a70092b0f6eca60bc995aab42
 
 2. 摘要不符、来源不明或系统提示软件损坏、含恶意内容时，请停止安装。
    摘要只能核对文件内容，无法证明发布者身份。打开 DMG，将 Lextide
