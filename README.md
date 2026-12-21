@@ -14,6 +14,15 @@ Turn a document, a screenshot or a passage into speech with sentence-level subti
 
 把英文文档、截图或段落变成可以逐句跟读的音频。先核对正文，再选用本地 Kokoro 或经你逐次授权的在线 Edge 语音。**请用发布页的 SHA256SUMS 核对下载文件**，安装包附带的旧校验值有误。
 
+## Unreleased changes
+
+These changes are available when you run the development source. The v0.12.0 installers and source ZIP remain unchanged.
+
+- **Responsive Settings.** The Settings page switches between one and two columns as you resize the window. Long path fields get their own row when space is tight. Cards adjust to their contents and stay aligned with the save controls.
+- **More playback speeds.** Listen now offers 0.75×, **0.8×**, **0.9×**, 1× (default), 1.25×, 1.5×, and 2×. For English listening and pronunciation practice, try shadowing a sentence at 0.8×, then move up to 0.9× and normal speed. Playback speed is independent of the speaking rate in Studio. Subtitles stay in sync, and the original audio and subtitle files stay intact.
+
+开发源码中的设置页会随窗口宽度切换单栏和双栏。听读新增 0.8× 和 0.9×，方便逐步提速跟读。默认仍为 1×，播放倍率不影响合成语速或原始音频、字幕文件。**这些更新尚未包含在 v0.12.0 下载中。**
+
 ## What’s new in v0.12.0
 
 - **More reliable online reading.** Requests sharing a coordination directory use bounded retries and a shared cooldown after rate limits. A 403 stops the request.
