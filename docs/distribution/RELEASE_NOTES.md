@@ -26,25 +26,48 @@ G11 introduces reliability improvements while preserving the existing core audio
 
 ## macOS download correction · 下载校验更正
 
-Use the [current SHA256SUMS](https://github.com/adlerliu27-ai/lextide/releases/download/v0.12.0/SHA256SUMS) and the exact filenames below. The original installation files in the release and disk image carry **obsolete hashes**. Stop if your download differs from the values below.
+For a **new download**, use Mac r2 above and the [current checksums](https://github.com/adlerliu27-ai/lextide/releases/download/v0.12.0/SHA256SUMS). The table below is for **existing copies of the first Mac build**. Its installation guides contain outdated hashes. Stop if a file differs from its corrected digest.
 
-请使用下表和发布页的 SHA256SUMS。镜像和附件内原安装说明末尾的摘要来自上一版。若下载文件与下表不符，请停止安装。
+新下载请选上方 Mac r2，并核对当前校验单。以下仅供持有首发版的用户核验旧文件。首发版安装说明中的摘要有误，请以此表为准。摘要不符时请停止使用。
 
-| Official file · 文件 | SHA-256 |
+| Original Mac file · 首发文件 | Corrected SHA-256 |
 | --- | --- |
-| [Lextide-0.12.0-macOS-arm64.dmg](https://github.com/adlerliu27-ai/lextide/releases/download/v0.12.0/Lextide-0.12.0-macOS-arm64.dmg) | `539a36804b62e9b890f1327f5bfd567ab4cb895369ae8c2249f2a14487edd3a8` |
-| [Lextide-0.12.0-source.zip](https://github.com/adlerliu27-ai/lextide/releases/download/v0.12.0/Lextide-0.12.0-source.zip) | `a08885f08e31b7b5f0a896a507f80d9c344311182a53a1c7dd48bad1e0d81570` |
-| [Lextide-0.12.0-Selected-Sources.zip](https://github.com/adlerliu27-ai/lextide/releases/download/v0.12.0/Lextide-0.12.0-Selected-Sources.zip) | `783b656b538d23dd6f40fad04f182d7b6070e2d0e2b158b3548bf9cf0e2d5690` |
+| `Lextide-0.12.0-macOS-arm64.dmg` | `539a36804b62e9b890f1327f5bfd567ab4cb895369ae8c2249f2a14487edd3a8` |
+| `Lextide-0.12.0-source.zip` | `a08885f08e31b7b5f0a896a507f80d9c344311182a53a1c7dd48bad1e0d81570` |
+| `Lextide-0.12.0-Selected-Sources.zip` | `783b656b538d23dd6f40fad04f182d7b6070e2d0e2b158b3548bf9cf0e2d5690` |
 
-The macOS app and its source ZIP correspond to [`0f0689408ac88528d6276d31b4c84ba8b9345fd0`](https://github.com/adlerliu27-ai/lextide/commit/0f0689408ac88528d6276d31b4c84ba8b9345fd0). For library replacement, extract the two source ZIPs to separate empty directories. The selected sources start at the archive root. Use `SOURCE_MANIFEST.json` there. References to `cf9139f`, a `-r3.zip` download or a versioned parent folder in the original notes do not identify this build.
+<details>
+<summary>Other original checksums · 其他历史文件校验值</summary>
 
-替换库时请将两个源码包分别解压到空目录，从对应源码包的根目录读取清单。旧文档的 `cf9139f`、`-r3.zip` 和带版本号的上层目录不适用于本版。历史附件保持原样，许可条款和替换权利不变。
+| Historical file · 历史文件 | SHA-256 |
+| --- | --- |
+| `INSTALL_EN.txt` | `1d4c27daefd1cfc18e1601ba1908324d693d0db18563af5954a1267d11dbfd39` |
+| `INSTALL_ZH.txt` | `cc1d7f6bdcd808053f474b18a0530b8ead6ed6795f1ec961d540889e289d313e` |
+| `RELEASE_NOTES.md` | `c4e751125fb74accd35aff3d1b80165cdcfa343f8ef80c4d0719e31e4b8db693` |
+| `REPLACEMENT.md` | `541db7b1db31fdaf77d6a45aed08c69f2b3afd52be5d1f4a72c4b0e6671cecdb` |
+| `SHA256SUMS-original` | `f27dff192ccb34232a71cc1f529cf7e9eb4548555a62aa461267ebe2dd9b5e46` |
+| `SOURCE_ACCESS.md` | `67258278d97d1652b05096c77d605ffcfe2833f6463811a7c78052c39300858a` |
+| `SOURCE_MANIFEST.json` | `cdf3c55683c4ab15d4adf40af96737aa47283e20d450fe51dbb06a4985b34e56` |
+| `THIRD_PARTY_NOTICES.txt` | `b1143870c97f1f2c9b09fecc6354118572151a1a306055e2ea6c857cc086b8e7` |
+
+</details>
+
+### Original sources · 首发版源码
+
+- **Application.** Browse [the original v0.12.0 source](https://github.com/adlerliu27-ai/lextide/tree/0f0689408ac88528d6276d31b4c84ba8b9345fd0). GitHub’s automatic ZIP and tarball follow this tag. Their archive bytes may differ from the original custom ZIP. To export the original tree from a clone, run the command below in a directory without an existing output file.
+- **Libraries.** Open the verified original disk image and copy `Read Me/Lextide-0.12.0-Selected-Sources.zip`. Its SHA-256 matches the third row above. Extract the two ZIPs to separate empty folders. Use `SOURCE_MANIFEST.json` at the root of the selected sources. Ignore references to `cf9139f`, `-r3.zip` or an extra parent folder in old instructions. If you no longer have the image, [request the original source materials](https://github.com/adlerliu27-ai/lextide/issues/new) using the filename and hash only.
+
+```bash
+git archive --format=zip --output=Lextide-0.12.0-source.zip 0f0689408ac88528d6276d31b4c84ba8b9345fd0
+```
+
+首发版应用源码可从原 Tag 获取。GitHub 自动打包的文件摘要可能不同。在仓库副本中确认输出文件不存在后，可用上面的命令导出。首发镜像的 `Read Me` 目录内含原版第三方源码 ZIP。请核对上表第三行，再将两个 ZIP 分别解压到空目录。第三方源码清单位于解压根目录，旧说明中的 `cf9139f`、`-r3.zip` 和带版本号的上层目录不适用。若没有原镜像，可通过上方链接索取原版源码材料，仅提供文件名和摘要即可。
 
 ## Source and notice details · 源码与许可说明
 
 - For macOS 0.12.0, apply the table above to the application entries L12 and L59 in the release manifest. Their 0.11.0 references, the old supplement identifiers and the build references in `SOURCE_ACCESS.md`, `THIRD_PARTY_NOTICES.txt` and `REPLACEMENT.md` are historical. `RELEASE_NOTES.md` in the original download also predates these corrections.
 - The application license is at `Contents/Resources/licenses/lextide/lextide-0.12.0.dist-info/licenses/LICENSE`. The manifest’s 367 application hashes match the files checked. Ten additional FFmpeg paths are aliases for five verified libraries. The previous application license path has moved. The embedded module list omits `lextide.engines.edge_coordination` and `lextide.longform.semantic`. Both modules ship in the macOS build and their sources are in the application ZIP.
-- Keep the original license texts, notices and replacement instructions with the software. The 15 upstream archives match the earlier source collection. Older example paths in the enclosed guides refer to that collection. Use the release files and commit above when following the instructions, and work on a separate app copy. These corrections do not change the license terms or replace the published files.
+- Keep the original license texts, notices and replacement instructions with the software. The 15 upstream archives match the earlier source collection. Older example paths in the enclosed guides refer to that collection. Use the release files and commit above when following the instructions, and work on a separate app copy. The original license terms and replacement rights still apply.
 
 清单 L12 和 L59 中旧版应用源码引用、补充包名称、旧版许可文件路径和归档内部分示例有误。请使用上表的应用源码与对应源码，保留全部许可正文和声明。十个 FFmpeg 路径指向五个已核对的库。应用另含两个未列入原模块表的 G11 模块，源码已包含在应用源码包。请在独立副本中进行库替换。
 
