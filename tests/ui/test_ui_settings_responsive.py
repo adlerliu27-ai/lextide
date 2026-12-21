@@ -134,6 +134,33 @@ def test_settings_responsive_reflow_and_edge_alignment(gui, settings_window, lan
                 assert_placeholders_fit(window)
 
 
+@pytest.mark.parametrize("lang", ["en", "zh_CN"])
+def test_diagnostic_heights_follow_width_in_one_settle(gui, settings_window, lang):
+    window = settings_window
+    configure_language(lang, resource_dir=ASSETS.parent / "translations")
+    retranslate_ui(window)
+    window.settings_advanced_toggle.setChecked(True)
+    media = window._settings_media_card
+    engines = window._settings_engines_card
+    widths = (1180, 1280, 1647, 1920, 1647, 1280, 1180, 1279, 1280, 1279, 1280, 980, 3440, 980)
+
+    for width in widths:
+        window.resize(width, 832)
+        settle_layout(gui)
+        expected = [card.heightForWidth(card.width()) for card in (media, engines)]
+        assert min(expected) > 0
+        if window._settings_two_column:
+            expected = [max(expected)] * 2
+        assert [media.height(), engines.height()] == expected, (width, window.width())
+        assert engines.height() <= engines.sizeHint().height() + 4
+        for edit in (window.ffprobe_edit, window.offline_python_edit):
+            paths = edit.parentWidget()
+            assert paths.height() == paths.heightForWidth(paths.width())
+            assert paths.rect().contains(edit.geometry())
+        assert engines.contentsRect().contains(window.model_install_label.geometry())
+        assert_placeholders_fit(window)
+
+
 def test_settings_reversible_drag_preserves_frozen_controls_and_scroll_anchor(gui, settings_window):
     window = settings_window
     window.settings_output_dir_edit.setText("D:/lextide-windows-dev/projects")

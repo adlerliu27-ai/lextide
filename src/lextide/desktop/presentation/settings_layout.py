@@ -1,6 +1,6 @@
 """Responsive containers for Settings. All controls stay owned by the same page."""
 
-from PySide6.QtCore import QEvent
+from PySide6.QtCore import QEvent, QSize
 from PySide6.QtWidgets import QGridLayout, QLabel, QLineEdit, QPushButton, QScrollArea, QWidget
 
 
@@ -51,29 +51,75 @@ class SettingsCardGrid(QGridLayout):
         self.setColumnStretch(1, right)
 
 
+class _PathGrid(QGridLayout):
+    """Measure the requested width before Qt resizes the path controls."""
+
+    def __init__(self, parent: QWidget, rows: tuple[tuple[QLabel, QLineEdit, QPushButton], ...]):
+        super().__init__(parent)
+        self._rows = rows
+        self.setContentsMargins(0, 0, 0, 0)
+        self.setColumnStretch(1, 1)
+        # A style can return -1 for pair-dependent spacing. Use one gap for both passes.
+        if self.horizontalSpacing() < 0:
+            self.setHorizontalSpacing(8)
+        if self.verticalSpacing() < 0:
+            self.setVerticalSpacing(8)
+
+    def needs_stack(self, width: int) -> bool:
+        labels = max(label.sizeHint().width() for label, _, _ in self._rows)
+        buttons = max(button.sizeHint().width() for _, _, button in self._rows)
+        text = max(
+            edit.fontMetrics().horizontalAdvance(edit.placeholderText())
+            for _, edit, _ in self._rows
+        )
+        # Both sides of the field include 8 px padding, a border and text margins.
+        return width < labels + text + 24 + buttons + 2 * self.horizontalSpacing()
+
+    def hasHeightForWidth(self) -> bool:
+        return True
+
+    def heightForWidth(self, width: int) -> int:
+        return self._height(self.needs_stack(width))
+
+    def minimumHeightForWidth(self, width: int) -> int:
+        return self.heightForWidth(width)
+
+    def minimumSize(self) -> QSize:
+        size = super().minimumSize()
+        # The current stacked minimum must not prevent a wider card from shrinking.
+        size.setHeight(min(size.height(), self._height(False)))
+        return size
+
+    def _height(self, stacked: bool) -> int:
+        heights = []
+        for label, edit, button in self._rows:
+            header = max(self._item_height(label), self._item_height(button))
+            field = self._item_height(edit)
+            if stacked:
+                heights.extend((header, field))
+            else:
+                heights.append(max(header, field))
+        return sum(heights) + (len(heights) - 1) * self.verticalSpacing()
+
+    def _item_height(self, widget: QWidget) -> int:
+        # Use Qt's layout rect, including any native control margins.
+        item = self.itemAt(self.indexOf(widget))
+        return item.sizeHint().height() if item is not None else widget.sizeHint().height()
+
+
 class SettingsPathRows(QWidget):
     """Give long placeholders a full row when the label and chooser would crowd them."""
 
     def __init__(self, *rows: tuple[QLabel, QLineEdit, QPushButton]):
         super().__init__()
         self._rows = rows
-        self._grid = QGridLayout(self)
-        self._grid.setContentsMargins(0, 0, 0, 0)
-        self._grid.setColumnStretch(1, 1)
+        self._grid = _PathGrid(self, rows)
         self._stacked = None
         self._arrange(False)
 
     def event(self, event):
         if event.type() in (QEvent.Type.Resize, QEvent.Type.LayoutRequest, QEvent.Type.Show):
-            labels = max(label.sizeHint().width() for label, _, _ in self._rows)
-            buttons = max(button.sizeHint().width() for _, _, button in self._rows)
-            text = max(
-                edit.fontMetrics().horizontalAdvance(edit.placeholderText())
-                for _, edit, _ in self._rows
-            )
-            # Both sides of the field include 8 px padding, a border and text margins.
-            required = labels + text + 24 + buttons + 2 * self._grid.horizontalSpacing()
-            self._arrange(self.width() < required)
+            self._arrange(self._grid.needs_stack(self.width()))
         return super().event(event)
 
     def _arrange(self, stacked: bool) -> None:
@@ -91,3 +137,5 @@ class SettingsPathRows(QWidget):
                 self._grid.addWidget(label, index, 0)
                 self._grid.addWidget(edit, index, 1)
                 self._grid.addWidget(button, index, 2)
+        if self.isVisible():
+            self._grid.activate()
