@@ -1,21 +1,24 @@
-Lextide 0.12.0 · Apple silicon arm64 · Early Access
+Lextide 0.12.0 · macOS r2 · Apple silicon arm64 · Early Access
+BuildCommit 1943f95f08aa26332500f3b80f8068cfeff669a1
 AD_HOC_DEVELOPMENT_ONLY
 NOT_DEVELOPER_ID_SIGNED
 NOTARIZATION_NOT_PERFORMED
 
-Requires macOS 26.0 or later. Tested on 27.2.1 with an additional launch
-check on 27.3. The minimum version has not been tested on a physical Mac.
-This app is ad-hoc signed, without Developer ID or Apple notarization.
+Requires Apple silicon and macOS 26.0 or later. Tested on macOS 27.3.
+Physical testing of the declared minimum is pending. This app is ad-hoc
+signed, without Developer ID or Apple notarization.
 
-1. Download the DMG from the project release. In the download directory,
-   run the command below. Compare the full result with SHA256SUMS.
-   The original INSTALL attachments and image quote an obsolete digest.
+1. Download the r2 DMG. In Terminal, go to your download directory.
+   Compare all 64 digits of the result with the exact r2 filename
+   on the release page or in the download list. The inventory inside
+   the image covers only its contents.
 
 https://github.com/adlerliu27-ai/lextide/releases/tag/v0.12.0
+https://github.com/adlerliu27-ai/lextide/releases/download/v0.12.0/Lextide-0.12.0-r2-macOS-arm64.dmg
 https://github.com/adlerliu27-ai/lextide/releases/download/v0.12.0/SHA256SUMS
 
-shasum -a 256 Lextide-0.12.0-macOS-arm64.dmg
-539a36804b62e9b890f1327f5bfd567ab4cb895369ae8c2249f2a14487edd3a8
+shasum -a 256 Lextide-0.12.0-r2-macOS-arm64.dmg
+37d7bcdb8dc4760c8a31c1cfdd49c6bdfd30ff9a70092b0f6eca60bc995aab42
 
 2. Stop on a mismatch, an untrusted source or any damage or malware warning.
    A matching digest verifies file contents, not publisher identity.
