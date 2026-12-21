@@ -49,9 +49,8 @@ class LocalPlayer(QObject):
         window.volume_slider.valueChanged.connect(lambda v: self.audio.setVolume(v / 100))
         window.previous_button.clicked.connect(lambda: self.step(-1))
         window.next_button.clicked.connect(lambda: self.step(1))
-        window.playback_rate_combo.currentIndexChanged.connect(
-            lambda: self.media.setPlaybackRate(float(window.playback_rate_combo.currentData()))
-        )
+        window.playback_rate_combo.currentIndexChanged.connect(self._apply_playback_rate)
+        self._apply_playback_rate()
         window.transcript_list.itemClicked.connect(
             lambda item: self.seek_cue(window.transcript_list.row(item))
         )
@@ -66,6 +65,12 @@ class LocalPlayer(QObject):
         self.media.mediaStatusChanged.connect(self._media_status)
         self.media.errorOccurred.connect(self._error)
         self._enable(False)
+
+    def _apply_playback_rate(self) -> None:
+        # Some backends reset the rate on load and return a single-precision value.
+        rate = self.window.playback_rate_combo.currentData()
+        if rate is not None and abs(self.media.playbackRate() - rate) > 1e-5:
+            self.media.setPlaybackRate(rate)
 
     def _enable(self, enabled):
         w = self.window
@@ -92,6 +97,7 @@ class LocalPlayer(QObject):
             )
         )
         self.media.setSource(QUrl.fromLocalFile(str(self.loaded_path)))
+        self._apply_playback_rate()
         self._position(0)
 
     def toggle(self):
@@ -135,6 +141,8 @@ class LocalPlayer(QObject):
         )
 
     def _media_status(self, status):
+        if status == QMediaPlayer.MediaStatus.LoadedMedia:
+            self._apply_playback_rate()
         if status == QMediaPlayer.MediaStatus.NoMedia and self.media.source().isEmpty():
             self._enable(False)
             self.window.set_player_loaded(False)

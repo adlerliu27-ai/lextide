@@ -12,6 +12,16 @@ from lextide.desktop.localized import retranslate_ui
 from lextide.desktop.player import LocalPlayer
 from lextide.desktop.window import MainWindow
 
+EXPECTED_RATES = (
+    (0.75, "0.75×"),
+    (0.8, "0.8×"),
+    (0.9, "0.9×"),
+    (1.0, "1×"),
+    (1.25, "1.25×"),
+    (1.5, "1.5×"),
+    (2.0, "2×"),
+)
+
 
 @pytest.mark.parametrize("language", ["en", "zh_CN"])
 @pytest.mark.parametrize("theme", ["light", "dark"])
@@ -149,11 +159,11 @@ def test_playback_rate_closed_box_renders_all_options_without_clipping(
         app.processEvents()
 
         combo = window.playback_rate_combo
-        expected_items = [(0.75, "0.75×"), (1.0, "1×"), (1.25, "1.25×"), (1.5, "1.5×"), (2.0, "2×")]
-        assert [(combo.itemData(i), combo.itemText(i)) for i in range(combo.count())] == (
-            expected_items
-        )
+        assert combo.count() == len(EXPECTED_RATES)
         assert combo.width() == 76
+        for index, (rate, label) in enumerate(EXPECTED_RATES):
+            assert combo.itemText(index) == label
+            assert combo.itemData(index) == pytest.approx(rate, abs=1e-5)
 
         for focus in (False, True):
             if focus:
@@ -176,7 +186,8 @@ def test_playback_rate_closed_box_renders_all_options_without_clipping(
                 combo,
             )
             assert not edit_rect.intersects(arrow_rect)
-            for idx, (_, label) in enumerate(expected_items):
+            assert arrow_rect.left() - edit_rect.right() - 1 >= 2
+            for idx, (_, label) in enumerate(EXPECTED_RATES):
                 combo.setCurrentIndex(idx)
                 app.processEvents()
                 fm = combo.fontMetrics()
@@ -185,11 +196,11 @@ def test_playback_rate_closed_box_renders_all_options_without_clipping(
 
         # Verify actual painted glyph pixels inside edit_rect (not just currentText):
         combo.clearFocus()
-        for idx, full_label, without_x, clipped_stub in (
-            (0, "0.75×", "0.75", "0."),
-            (2, "1.25×", "1.25", "1."),
-            (3, "1.5×", "1.5", "1."),
-        ):
+        for idx, (_, full_label) in enumerate(EXPECTED_RATES):
+            if "." not in full_label:
+                continue
+            without_x = full_label.removesuffix("×")
+            clipped_stub = full_label[:2]
             combo.setCurrentIndex(idx)
             app.processEvents()
             option = QStyleOptionComboBox()
@@ -287,24 +298,32 @@ def test_playback_rate_interactions_other_comboboxes_and_player_forwarding():
             )
 
         window.show_page("Listen")
-        app.setEffectEnabled(Qt.UIEffect.UI_AnimateCombo, False)
         combo = window.playback_rate_combo
-        combo.showPopup()
-        app.processEvents()
-        assert combo.view().isVisible()
-        combo.hidePopup()
-        app.processEvents()
+        animation = Qt.UIEffect.UI_AnimateCombo
+        animated = app.isEffectEnabled(animation)
+        app.setEffectEnabled(animation, False)
+        try:
+            combo.showPopup()
+            app.processEvents()
+            assert combo.view().isVisible()
+        finally:
+            combo.hidePopup()
+            app.setEffectEnabled(animation, animated)
+            app.processEvents()
 
         combo.setCurrentIndex(0)
         combo.setFocus()
         QTest.keyClick(combo, Qt.Key.Key_Down)
         app.processEvents()
-        assert combo.currentText() == "1×" and abs(player.media.playbackRate() - 1.0) < 1e-6
+        assert combo.currentText() == "0.8×"
+        assert player.media.playbackRate() == pytest.approx(0.8, abs=1e-5)
+        QTest.keyClick(combo, Qt.Key.Key_Down)
+        app.processEvents()
+        assert combo.currentText() == "0.9×"
+        assert player.media.playbackRate() == pytest.approx(0.9, abs=1e-5)
 
         player._media_status(QMediaPlayer.MediaStatus.LoadedMedia)
-        for idx, (rate, text) in enumerate(
-            [(0.75, "0.75×"), (1.0, "1×"), (1.25, "1.25×"), (1.5, "1.5×"), (2.0, "2×")]
-        ):
+        for idx, (rate, text) in enumerate(EXPECTED_RATES):
             player._state(
                 QMediaPlayer.PlaybackState.PlayingState
                 if idx % 2 == 0
@@ -313,7 +332,7 @@ def test_playback_rate_interactions_other_comboboxes_and_player_forwarding():
             combo.setCurrentIndex(idx)
             app.processEvents()
             assert combo.currentText() == text
-            assert abs(player.media.playbackRate() - rate) < 1e-6
+            assert player.media.playbackRate() == pytest.approx(rate, abs=1e-5)
             assert window.player_bar.height() == 64
 
         combo.setCurrentIndex(0)
@@ -334,7 +353,7 @@ def test_playback_rate_interactions_other_comboboxes_and_player_forwarding():
                 retranslate_ui(window)
                 app.processEvents()
                 assert combo.currentText() == "0.75×"
-                assert abs(player.media.playbackRate() - 0.75) < 1e-6
+                assert player.media.playbackRate() == pytest.approx(0.75, abs=1e-5)
     finally:
         window.close_allowed = True
         window.close()

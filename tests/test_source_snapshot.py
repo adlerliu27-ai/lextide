@@ -178,3 +178,31 @@ def test_source_symlink_is_rejected_without_reading_target(repository, tmp_path)
         snapshot.prepare_snapshot(repository, output, allow_dirty=True)
     assert not output.exists()
     assert outside.read_text() == "Synthetic private fixture.\n"
+
+
+def test_reviewed_readme_assets_only(repository, tmp_path):
+    images = repository / "docs/images/carbon"
+    images.mkdir()
+    names = {"focus", "listen", "ocr-review", "overview", "overview-zh-dark", "studio"}
+    for name in names | {"private"}:
+        (images / f"{name}.png").write_bytes(b"fixture")
+    (repository / "BRAND_LEARNING_LICENSE.md").write_text("Example license")
+    (repository / "docs/README.zh-CN.md").write_text("Example homepage")
+    git(repository, "add", "docs", "BRAND_LEARNING_LICENSE.md")
+    git(
+        repository,
+        "-c",
+        "user.name=Fixture",
+        "-c",
+        "user.email=test@example.invalid",
+        "commit",
+        "-qm",
+        "docs",
+    )
+    record = snapshot.prepare_snapshot(repository, tmp_path / "export")
+    paths = {row["path"] for row in record["files"]}
+    assert {"BRAND_LEARNING_LICENSE.md", "docs/README.zh-CN.md"} <= paths
+    assert {name for name in paths if name.startswith("docs/images/carbon/")} == {
+        f"docs/images/carbon/{name}.png" for name in names
+    }
+    assert record["publication_status"] == "BLOCKED"

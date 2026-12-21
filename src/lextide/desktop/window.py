@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
-from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtCore import QEvent, QPoint, QSize, Qt, Signal
 from PySide6.QtGui import QCloseEvent, QFont, QFontDatabase, QIcon, QKeySequence, QPainter
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -46,8 +46,11 @@ from .localized import (
     QTabWidget,
     QToolButton,
 )
+from .presentation.settings_layout import SettingsCardGrid, SettingsPathRows, SettingsScrollArea
 from .presentation.view_overview import OverviewView
 from .theme import ASSETS, apply_theme, brand_symbol, icon, resolved_theme, status_dot
+
+PLAYBACK_RATES = (0.75, 0.8, 0.9, 1.0, 1.25, 1.5, 2.0)
 
 
 def label(text: str, role: str = "", *, wrap: bool = False) -> QLabel:
@@ -154,6 +157,7 @@ class MainWindow(QMainWindow):
     closing = Signal()
     page_changed = Signal(str)
     PAGES = ("Overview", "Studio", "Library", "Listen", "Tasks", "Settings")
+    SETTINGS_TWO_COLUMN_BREAKPOINT = 1280
 
     def __init__(self) -> None:
         super().__init__()
@@ -315,7 +319,12 @@ class MainWindow(QMainWindow):
         return frame
 
     def _page(
-        self, title: str, subtitle: str, *, scroll: bool = True
+        self,
+        title: str,
+        subtitle: str,
+        *,
+        scroll: bool = True,
+        scroll_area: type[QScrollArea] = QScrollArea,
     ) -> tuple[QWidget, QVBoxLayout]:
         page = QWidget()
         page.setObjectName("Page")
@@ -331,7 +340,7 @@ class MainWindow(QMainWindow):
         if subtitle:
             layout.addWidget(label(subtitle, "muted", wrap=True))
         if scroll:
-            scroller = QScrollArea()
+            scroller = scroll_area()
             scroller.setWidgetResizable(True)
             scroller.setFrameShape(QFrame.Shape.NoFrame)
             scroller.setWidget(container)
@@ -896,10 +905,13 @@ class MainWindow(QMainWindow):
 
     def _settings_page(self) -> QWidget:
         page, layout = self._page(
-            "Settings", "A quiet workspace. Clear choices about what stays here."
+            "Settings",
+            "A quiet workspace. Clear choices about what stays here.",
+            scroll_area=SettingsScrollArea,
         )
-        layout.parentWidget().setMaximumWidth(872)  # 820 pt form + 26 pt outer margins.
-        layout.addWidget(label("Appearance", "heading"))
+        self._settings_two_column: bool | None = None
+
+        self._settings_appearance_heading = label("Appearance", "heading")
         appearance, appearance_layout = box()
         self.theme_combo = QComboBox()
         for text, value in (("Follow system", "system"), ("Light", "light"), ("Dark", "dark")):
@@ -919,12 +931,48 @@ class MainWindow(QMainWindow):
             wrap=True,
         )
         appearance_layout.addWidget(self.language_hint)
-        layout.addWidget(appearance)
+        appearance_layout.addStretch(1)
+        self._settings_appearance_card = appearance
+
+        self._settings_storage_heading = label("Privacy & storage", "heading")
+        storage, storage_layout = box()
+        self.settings_output_dir_edit = QLineEdit()
+        self.settings_output_dir_edit.setPlaceholderText(tr("Default output folder"))
+        self.settings_output_dir_button = self._add_icon(button("Choose…"), "folder")
+        storage_layout.addWidget(label("Default output folder", "heading"))
+        storage_layout.addLayout(
+            row(self.settings_output_dir_edit, self.settings_output_dir_button, stretch=0)
+        )
+        divider = QFrame()
+        divider.setFrameShape(QFrame.Shape.HLine)
+        storage_layout.addWidget(divider)
+        storage_layout.addWidget(label("Online text transmission", "heading"))
+        storage_layout.addWidget(
+            label(
+                "Ask before sending. Editing reviewed text invalidates its approval. "
+                "Offline errors never fall back to an online engine.",
+                "muted",
+                wrap=True,
+            )
+        )
+        storage_layout.addStretch(1)
+        self._settings_storage_card = storage
+
+        self._settings_primary_grid = SettingsCardGrid(
+            self._settings_appearance_heading,
+            appearance,
+            self._settings_storage_heading,
+            storage,
+            stretches=(5, 6),
+        )
+        layout.addLayout(self._settings_primary_grid)
+
         self.settings_advanced_content = QWidget()
+        self.settings_advanced_content.setObjectName("Page")
         advanced_layout = QVBoxLayout(self.settings_advanced_content)
         advanced_layout.setContentsMargins(0, 0, 0, 0)
         advanced_layout.setSpacing(12)
-        advanced_layout.addWidget(label("Media tools · required", "heading"))
+        self._settings_media_heading = label("Media tools · required", "heading")
         media, media_layout = box()
         media_layout.addWidget(
             label(
@@ -940,29 +988,26 @@ class MainWindow(QMainWindow):
             Qt.TextInteractionFlag.TextSelectableByMouse
         )
         media_layout.addWidget(self.media_status_label)
-        media_paths = QGridLayout()
+        media_paths = []
         self.ffmpeg_edit = QLineEdit()
         self.ffprobe_edit = QLineEdit()
         self.ffmpeg_button = self._add_icon(button("Choose…"), "folder")
         self.ffprobe_button = self._add_icon(button("Choose…"), "folder")
-        for index, (name, edit, choose) in enumerate(
-            (
-                ("FFmpeg", self.ffmpeg_edit, self.ffmpeg_button),
-                ("ffprobe", self.ffprobe_edit, self.ffprobe_button),
-            )
+        for name, edit, choose in (
+            ("FFmpeg", self.ffmpeg_edit, self.ffmpeg_button),
+            ("ffprobe", self.ffprobe_edit, self.ffprobe_button),
         ):
             edit.setPlaceholderText(
                 tr("Optional {name} executable; blank uses local detection", name=name)
             )
             edit.setAccessibleName(tr("{name} executable path", name=name))
             choose.setAccessibleName(tr("Choose {name} executable", name=name))
-            media_paths.addWidget(label(name, "muted"), index, 0)
-            media_paths.addWidget(edit, index, 1)
-            media_paths.addWidget(choose, index, 2)
-        media_paths.setColumnStretch(1, 1)
-        media_layout.addLayout(media_paths)
-        advanced_layout.addWidget(media)
-        advanced_layout.addWidget(label("Speech engines", "heading"))
+            media_paths.append((label(name, "muted"), edit, choose))
+        media_layout.addWidget(SettingsPathRows(*media_paths))
+        media_layout.addStretch(1)
+        self._settings_media_card = media
+
+        self._settings_engines_heading = label("Speech engines", "heading")
         engines, engines_layout = box()
         engines_layout.addWidget(label("Online · Edge TTS", "heading"))
         engines_layout.addWidget(
@@ -987,7 +1032,6 @@ class MainWindow(QMainWindow):
             Qt.TextInteractionFlag.TextSelectableByMouse
         )
         engines_layout.addWidget(self.model_status_label)
-        paths = QGridLayout()
         self.model_dir_edit = QLineEdit()
         self.model_dir_edit.setPlaceholderText(
             tr("Optional model directory; blank uses backend default")
@@ -1000,14 +1044,16 @@ class MainWindow(QMainWindow):
         self.model_dir_button.setAccessibleName(tr("Choose existing Kokoro model directory"))
         self.offline_python_button = self._add_icon(button("Choose…"), "folder")
         self.offline_python_button.setAccessibleName(tr("Choose offline Python executable"))
-        paths.addWidget(label("Model directory", "muted"), 0, 0)
-        paths.addWidget(self.model_dir_edit, 0, 1)
-        paths.addWidget(self.model_dir_button, 0, 2)
-        paths.addWidget(label("Offline Python", "muted"), 1, 0)
-        paths.addWidget(self.offline_python_edit, 1, 1)
-        paths.addWidget(self.offline_python_button, 1, 2)
-        paths.setColumnStretch(1, 1)
-        engines_layout.addLayout(paths)
+        engines_layout.addWidget(
+            SettingsPathRows(
+                (label("Model directory", "muted"), self.model_dir_edit, self.model_dir_button),
+                (
+                    label("Offline Python", "muted"),
+                    self.offline_python_edit,
+                    self.offline_python_button,
+                ),
+            )
+        )
         self.model_install_label = label(
             "Kokoro is optional. For offline speech, prepare a separate Python 3.13 runtime "
             "with the offline-runtime dependencies and a Kokoro model directory, then select "
@@ -1020,32 +1066,20 @@ class MainWindow(QMainWindow):
             Qt.TextInteractionFlag.TextSelectableByMouse
         )
         engines_layout.addWidget(self.model_install_label)
-        advanced_layout.addWidget(engines)
+        engines_layout.addStretch(1)
+        self._settings_engines_card = engines
+
+        self._settings_advanced_grid = SettingsCardGrid(
+            self._settings_media_heading,
+            media,
+            self._settings_engines_heading,
+            engines,
+        )
+        advanced_layout.addLayout(self._settings_advanced_grid)
         self.ocr_diagnostic = label("", "muted", wrap=True)
         self.ocr_diagnostic.hide()
         advanced_layout.addWidget(self.ocr_diagnostic)
-        layout.addWidget(label("Privacy & storage", "heading"))
-        storage, storage_layout = box()
-        self.settings_output_dir_edit = QLineEdit()
-        self.settings_output_dir_edit.setPlaceholderText(tr("Default output folder"))
-        self.settings_output_dir_button = self._add_icon(button("Choose…"), "folder")
-        storage_layout.addWidget(label("Default output folder", "heading"))
-        storage_layout.addLayout(
-            row(self.settings_output_dir_edit, self.settings_output_dir_button, stretch=0)
-        )
-        divider = QFrame()
-        divider.setFrameShape(QFrame.Shape.HLine)
-        storage_layout.addWidget(divider)
-        storage_layout.addWidget(label("Online text transmission", "heading"))
-        storage_layout.addWidget(
-            label(
-                "Ask before sending. Editing reviewed text invalidates its approval. "
-                "Offline errors never fall back to an online engine.",
-                "muted",
-                wrap=True,
-            )
-        )
-        layout.addWidget(storage)
+
         self.settings_advanced_toggle = disclosure(
             "Advanced diagnostics", self.settings_advanced_content
         )
@@ -1054,7 +1088,7 @@ class MainWindow(QMainWindow):
         advanced_header.addStretch()
         layout.addLayout(advanced_header)
         layout.addWidget(self.settings_advanced_content)
-        layout.addStretch()
+        layout.addStretch(1)
         self.settings_footer = QFrame()
         self.settings_footer.setObjectName("SettingsFooter")
         save_layout = QHBoxLayout(self.settings_footer)
@@ -1067,7 +1101,15 @@ class MainWindow(QMainWindow):
         save_layout.addWidget(self.settings_reset_button)
         save_layout.addWidget(self.settings_save_button)
         page.layout().addWidget(self.settings_footer)
+        self._update_settings_layout(self.width())
         return page
+
+    def _update_settings_layout(self, width: int) -> None:
+        two_column = width >= self.SETTINGS_TWO_COLUMN_BREAKPOINT
+        if two_column != self._settings_two_column:
+            self._settings_two_column = two_column
+            self._settings_primary_grid.reflow(two_column)
+            self._settings_advanced_grid.reflow(two_column)
 
     def _player(self) -> QFrame:
         frame = QFrame()
@@ -1131,11 +1173,12 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.seek_slider, 1)
         layout.addWidget(self.duration_label)
         self.playback_rate_combo = QComboBox()
-        for speed in (0.75, 1.0, 1.25, 1.5, 2.0):
+        for speed in PLAYBACK_RATES:
             self.playback_rate_combo.addItem(f"{speed:g}×", speed)
-        self.playback_rate_combo.setCurrentIndex(1)
+        self.playback_rate_combo.setCurrentIndex(self.playback_rate_combo.findData(1.0))
         self.playback_rate_combo.setFixedWidth(76)
         self.playback_rate_combo.setAccessibleName(tr("Playback speed"))
+        self.playback_rate_combo.setToolTip(tr("Playback speed"))
         layout.addWidget(self.playback_rate_combo)
         self.volume_slider = QSlider(Qt.Orientation.Horizontal)
         self.volume_slider.setObjectName("PlaybackVolume")
@@ -1184,17 +1227,24 @@ class MainWindow(QMainWindow):
             control.setChecked(page == name)
         if name != "Listen" and self.focus_check.isChecked():
             self.focus_check.setChecked(False)
+        # Match Settings cards and footer without moving the toolbar on other pages.
+        inset = 26 if name == "Settings" else 22
+        self.toolbar.layout().setContentsMargins(inset, 4, inset, 4)
+        if name == "Settings":
+            self._update_settings_layout(self.width())
         self._refresh_icons()
         self.page_changed.emit(name)
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
-        compact_studio = event.size().width() < 1080
+        width = event.size().width()
+        compact_studio = width < 1080
         self.studio_intro.setVisible(not compact_studio)
         self.preview_badge.setText(
             tr("Not yet applied") if compact_studio else tr("Preview — not yet applied")
         )
-        self.library_table.setColumnHidden(4, event.size().width() < 1040)
+        self.library_table.setColumnHidden(4, width < 1040)
+        self._update_settings_layout(width)
 
     def showEvent(self, event) -> None:
         super().showEvent(event)
@@ -1295,7 +1345,10 @@ class MainWindow(QMainWindow):
         scroller = self.pages["Settings"].findChild(QScrollArea)
         if scroller is not None:
             scroller.widget().layout().activate()
-            scroller.verticalScrollBar().setValue(self.settings_advanced_toggle.geometry().top())
+            QApplication.sendEvent(scroller.widget(), QEvent(QEvent.Type.LayoutRequest))
+            QApplication.sendEvent(scroller, QEvent(QEvent.Type.LayoutRequest))
+            target_y = self.settings_advanced_toggle.mapTo(scroller.widget(), QPoint(0, 0)).y()
+            scroller.verticalScrollBar().setValue(target_y)
 
     def _update_character_count(self) -> None:
         self.character_count_label.setText(
