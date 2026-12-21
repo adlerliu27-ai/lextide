@@ -1,5 +1,7 @@
 # Learning Python Through Lextide — 从软件需求分析到真实 Python 项目开发
 
+[文档目录](README.md) · [English edition](LEARNING_GUIDE_EN.md) · [当前源码地图](ARCHITECTURE.md) · [三个实验](LABS.md)
+
 你已经会写 Python 函数。现在有人给你一段中英对照材料，希望明天在路上只听英文，听不清时能重听一句。你的第一个决定是什么？
 
 先在纸上写三行：他手上有什么、他希望做什么、他怎样知道软件做对了。读到第 5 章再打开 Python 实现。本教程沿同一份学习材料，从这三行纸上的话，走到可以检验的音频、字幕与交付记录。已有的[按钮调用链教程](LEARNING_GUIDE.md)适合在需要追踪 Qt 和 Python 的具体调用时并读。

@@ -1,5 +1,7 @@
 # Learning Python Through Lextide — From Software Requirements to a Working Python Application
 
+[Documentation](README.md) · [中文十章教程](LEARNING_GUIDE_ZH.md) · [Current source map](ARCHITECTURE.md) · [Three labs](LABS.md)
+
 You already know how to write a Python function. Someone hands you a passage in English with a Chinese translation. They want to listen to just the English on the way to work tomorrow and replay any sentence they miss. What would you decide first?
 
 Write three lines on paper. What does the listener have? What do they want to do? How will they know the software got it right? Keep the Python implementation closed until Chapter 5. We’ll follow that same passage from those three lines to audio, subtitles, and a record of what was delivered, all of which you can check. When you want to trace a specific call from Qt into Python, read the companion [guide that follows a button click (in Chinese)](LEARNING_GUIDE.md).
