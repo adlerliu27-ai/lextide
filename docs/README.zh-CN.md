@@ -11,15 +11,15 @@
 | 选择 | 版本与说明 |
 | --- | --- |
 | [**下载 Mac 版 · Apple 芯片**](https://github.com/adlerliu27-ai/lextide/releases/download/v0.12.0/Lextide-0.12.0-r2-macOS-arm64.dmg) | v0.12.0 **r2** DMG · [安装说明](distribution/INSTALL_ZH.txt) |
-| Windows x64 · [安装程序](https://github.com/adlerliu27-ai/lextide/releases/download/v0.12.0/Lextide-0.12.0-Windows-x64-setup.exe) · [便携包](https://github.com/adlerliu27-ai/lextide/releases/download/v0.12.0/Lextide-0.12.0-Windows-x64-portable.zip) | v0.12.0 · [便携版指南](../packaging/windows/INSTALL_WINDOWS_ZH.txt) |
-| [从源码运行](#从源码运行) | Mac r2 与当前源码均包含响应式设置页和新增的 0.8×、0.9× 两档听读速度。 |
+| **Windows x64** · [**安装程序**](https://github.com/adlerliu27-ai/lextide/releases/download/v0.12.0/Lextide-0.12.0-Windows-x64-setup.exe) · [便携包](https://github.com/adlerliu27-ai/lextide/releases/download/v0.12.0/Lextide-0.12.0-Windows-x64-portable.zip) | v0.12.0 **r2** · [安装与便携版指南](../packaging/windows/INSTALL_WINDOWS_ZH.txt) |
+| [从源码运行](#从源码运行) | Mac r2、新版 Windows 安装程序/便携包与当前源码均包含响应式设置页和新增的 0.8×、0.9× 两档听读速度。 |
 
 **先核对完整的 [SHA256SUMS](https://github.com/adlerliu27-ai/lextide/releases/download/v0.12.0/SHA256SUMS)。** Mac 请选文件名带 **r2** 的镜像，详见[下载更正与源码对应说明](distribution/RELEASE_NOTES.md)。摘要不符或系统提示恶意软件时请停止安装，保留系统安全保护。
 
 - **Mac** 运行 `shasum -a 256 Lextide-0.12.0-r2-macOS-arm64.dmg`。核对后打开镜像，将应用拷贝到“应用程序”。本版仅有 ad-hoc 签名，无 Developer ID 签名和 Apple 公证，首次打开可能受阻。声明最低 macOS 26.0，本次修订在 27.3 上测试，26.0 实机尚未验证。
-- **Windows** 在 PowerShell 用 `Get-FileHash -Algorithm SHA256` 加文件名核对。程序未签名，SmartScreen 可能提示风险。Windows 安装包本次未更新，新功能仍待 Windows 实机验证。
+- **Windows** 在 PowerShell 用 `Get-FileHash -Algorithm SHA256` 加文件名核对。程序未签名，SmartScreen 可能提示风险。新版 Windows x64 安装程序与便携包已在 Windows 11 x64 完成实机验证。
 
-[全部发行附件](https://github.com/adlerliu27-ai/lextide/releases/tag/v0.12.0) · [Mac r2 对应源码](https://github.com/adlerliu27-ai/lextide/releases/download/v0.12.0/Lextide-0.12.0-r2-source.zip) · [Windows 对应源码](https://github.com/adlerliu27-ai/lextide/tree/d86d50770cab90f175812071af8600ed8a16b693)
+[全部发行附件](https://github.com/adlerliu27-ai/lextide/releases/tag/v0.12.0) · [Mac r2 对应源码](https://github.com/adlerliu27-ai/lextide/releases/download/v0.12.0/Lextide-0.12.0-r2-source.zip) · [Windows 对应源码](https://github.com/adlerliu27-ai/lextide/tree/5cdc1210b40e3d562afaca509d11c05e80b09c18)
 
 ## 开始跟读
 
@@ -27,12 +27,12 @@
 
 1. 在 Studio 粘贴短句，核对朗读正文与标点。图片可用本机 Tesseract 和语言包识别，Mac 还可以用 Apple Vision。请逐行核对识别结果。
 2. 选择引擎、声音和合成语速，读完下方隐私说明再生成。导出和校验需要另装 FFmpeg 与 ffprobe。
-3. 在 Listen 点一句跳转。在 Mac r2 或当前源码中，先用 **0.8×** 听清连读，再以 **0.9×** 模仿，最后用 **1×** 同步跟读。原 Mac 版和现有 Windows 版可先用 0.75×，再切回 1×。
+3. 在 Listen 点一句跳转。先用 **0.8×** 听清连读，再以 **0.9×** 模仿，最后用 **1×** 同步跟读。
 4. 在听读页且未编辑文字时按空格播放或暂停。Mac 用 **Cmd+Shift+F**、Windows 用 **Ctrl+Shift+F** 切换专注视图。
 
 **隐私与离线使用**　Edge 每次合成前都需要你明确同意，获准后才将审阅过的朗读文本和语音设置发给 Microsoft。恢复在线任务需重新确认。Kokoro 需要单独准备 Python 3.13 运行环境、模型和音色，之后可本地合成。Auto 可通过语音目录检查连接，不发送文稿。Edge 就绪且可达时优先使用，否则选择已就绪的 Kokoro。合成失败不会自动切换引擎。
 
-**Mac r2 的七档播放速度**　0.75×、0.8×、0.9×、1×、1.25×、1.5×、2×。默认 1×。Studio 的语速决定新音频的读速，Listen 变速不改写 MP3、SRT 或原始字幕时间轴。窗口变窄时长路径换行排列，卡片高度随内容调整。[查看更新记录](CHANGELOG.md)。
+**r2 修订版的七档播放速度（Mac 与 Windows）**　0.75×、0.8×、0.9×、1×、1.25×、1.5×、2×。默认 1×。Studio 的语速决定新音频的读速，Listen 变速不改写 MP3、SRT 或原始字幕时间轴。窗口变窄时长路径换行排列，卡片高度随内容调整。[查看更新记录](CHANGELOG.md)。
 
 以下为 **v0.12.0 首发版** 的界面，早于本次布局和倍率更新。
 

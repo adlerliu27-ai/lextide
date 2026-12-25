@@ -4,9 +4,9 @@
 
 ## [Download Mac r2 · 下载 Mac 最新修订版](https://github.com/adlerliu27-ai/lextide/releases/download/v0.12.0/Lextide-0.12.0-r2-macOS-arm64.dmg)
 
-The r2 disk image includes responsive Settings and seven listening speeds, including 0.8× and 0.9×. The app still reports 0.12.0. Its [build commit](https://github.com/adlerliu27-ai/lextide/commit/1943f95f08aa26332500f3b80f8068cfeff669a1) is `1943f95f08aa26332500f3b80f8068cfeff669a1`. Use the two r2 source ZIPs together. The original tag, automatic source downloads and Windows packages retain their original identities.
+The r2 disk image includes responsive Settings and seven listening speeds, including 0.8× and 0.9×. The app still reports 0.12.0. Its [build commit](https://github.com/adlerliu27-ai/lextide/commit/1943f95f08aa26332500f3b80f8068cfeff669a1) is `1943f95f08aa26332500f3b80f8068cfeff669a1`. Use the two r2 source ZIPs together. The Windows x64 installer and portable ZIP have also been updated to include responsive Settings and all seven listening speeds (see below). The original tag and automatic source downloads retain their original identities.
 
-Mac 请下载文件名中带 **r2** 的镜像。新版增加了 0.8×、0.9× 及响应式设置页。先按完整文件名核对 [SHA256SUMS](https://github.com/adlerliu27-ai/lextide/releases/download/v0.12.0/SHA256SUMS)。本次在 macOS 27.3 测试，采用 ad-hoc 签名，未经 Apple 公证。Windows 安装包本次未更新。
+Mac 请下载文件名中带 **r2** 的镜像；Windows x64 安装程序与便携包也已同步更新，均包含 0.8×、0.9× 及响应式设置页。先按完整文件名核对 [SHA256SUMS](https://github.com/adlerliu27-ai/lextide/releases/download/v0.12.0/SHA256SUMS)。Mac 版在 macOS 27.3 测试，采用 ad-hoc 签名，未经 Apple 公证；Windows 版在 Windows 11 x64 (`26300`) 完成真机测试。
 
 | Mac r2 | SHA-256 |
 | --- | --- |
@@ -15,6 +15,27 @@ Mac 请下载文件名中带 **r2** 的镜像。新版增加了 0.8×、0.9× �
 | [Lextide-0.12.0-r2-Selected-Sources.zip](https://github.com/adlerliu27-ai/lextide/releases/download/v0.12.0/Lextide-0.12.0-r2-Selected-Sources.zip) | `e2808915cd74957cfddd25ecc4bccdd7bcf1568ce440f6f763fbf2551bb613b9` |
 
 [Source access](https://github.com/adlerliu27-ai/lextide/releases/download/v0.12.0/SOURCE_ACCESS-r2.md) · [Manifest](https://github.com/adlerliu27-ai/lextide/releases/download/v0.12.0/SOURCE_MANIFEST-r2.json) · [Notices](https://github.com/adlerliu27-ai/lextide/releases/download/v0.12.0/THIRD_PARTY_NOTICES-r2.txt) · [Library replacement](https://github.com/adlerliu27-ai/lextide/releases/download/v0.12.0/REPLACEMENT-r2.md)
+
+## [Download Windows x64 r2 · 下载 Windows 最新安装程序与便携包](https://github.com/adlerliu27-ai/lextide/releases/download/v0.12.0/Lextide-0.12.0-Windows-x64-setup.exe)
+
+The updated Windows x64 installer and portable ZIP are built from [`5cdc1210b40e3d562afaca509d11c05e80b09c18`](https://github.com/adlerliu27-ai/lextide/commit/5cdc1210b40e3d562afaca509d11c05e80b09c18). They include responsive Settings, non-overlay scrollbar compensation, all seven listening speeds (`0.75×` to `2×`, including `0.8×` and `0.9×`), Windows `offscreen` proportional UI font support, and a bilingual non-admin per-user Inno Setup wizard. Verify the full SHA-256 with `Get-FileHash -Algorithm SHA256` before opening.
+
+| Windows x64 (`5cdc1210`) | SHA-256 |
+| --- | --- |
+| [Lextide-0.12.0-Windows-x64-setup.exe](https://github.com/adlerliu27-ai/lextide/releases/download/v0.12.0/Lextide-0.12.0-Windows-x64-setup.exe) | `b206cbcce020f1f646729d0f17a70072d51799fd6c841a6d74a5746594a348af` |
+| [Lextide-0.12.0-Windows-x64-portable.zip](https://github.com/adlerliu27-ai/lextide/releases/download/v0.12.0/Lextide-0.12.0-Windows-x64-portable.zip) | `e150d97d82e450e31541702c373dc7fe8fbea1aa39800b08b6fa49c788d1d845` |
+
+[Windows installation (EN)](https://github.com/adlerliu27-ai/lextide/releases/download/v0.12.0/INSTALL_WINDOWS_EN.txt) · [Windows 中文安装说明](https://github.com/adlerliu27-ai/lextide/releases/download/v0.12.0/INSTALL_WINDOWS_ZH.txt)
+
+<details>
+<summary>Earlier Windows build (`d86d5077`) checksums · 早期 Windows 构建校验值</summary>
+
+| Historical Windows file (`d86d5077`) | SHA-256 |
+| --- | --- |
+| `Lextide-0.12.0-Windows-x64-setup.exe` | `b2b99f1d5bc702243bdf7bf88395c811fd1d2bc9c9d876a8b02752843c0c637c` |
+| `Lextide-0.12.0-Windows-x64-portable.zip` | `1a71fa3ba019296e4a5d52915877408435a5e8f8a1058262ea7cf73df7cdaf35` |
+
+</details>
 
 ## Original release · 首发记录
 
@@ -73,6 +94,6 @@ git archive --format=zip --output=Lextide-0.12.0-source.zip 0f0689408ac88528d627
 
 ## Build references · 构建来源
 
-The macOS tag snapshot contains a version test that expects 0.11.0. [Commit `9a9c537`](https://github.com/adlerliu27-ai/lextide/commit/9a9c537bfc48aa3f2533619d13ee70105c38a93e) fixed only this test on `main`. The original tag and macOS app retain their published identities. The Windows x64 installer and portable ZIP use [`d86d50770cab90f175812071af8600ed8a16b693`](https://github.com/adlerliu27-ai/lextide/commit/d86d50770cab90f175812071af8600ed8a16b693).
+The macOS tag snapshot contains a version test that expects 0.11.0. [Commit `9a9c537`](https://github.com/adlerliu27-ai/lextide/commit/9a9c537bfc48aa3f2533619d13ee70105c38a93e) fixed only this test on `main`. The original tag and first macOS app retain their published identities; Mac r2 uses [`1943f95f08aa26332500f3b80f8068cfeff669a1`](https://github.com/adlerliu27-ai/lextide/commit/1943f95f08aa26332500f3b80f8068cfeff669a1), and the updated Windows x64 installer and portable ZIP use [`5cdc1210b40e3d562afaca509d11c05e80b09c18`](https://github.com/adlerliu27-ai/lextide/commit/5cdc1210b40e3d562afaca509d11c05e80b09c18) (superseding the initial Windows build [`d86d50770cab90f175812071af8600ed8a16b693`](https://github.com/adlerliu27-ai/lextide/commit/d86d50770cab90f175812071af8600ed8a16b693)).
 
 原 Tag 中有一条测试仍断言 0.11.0。主分支已单独修正该测试。Tag 与 macOS 构建身份保持不变，Windows 附件对应后续提交。

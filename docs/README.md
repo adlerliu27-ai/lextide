@@ -25,7 +25,7 @@ Local links work in a complete source checkout. Downloads, GitHub and external r
 
 ## FAQ
 
-**Where are 0.8× and 0.9×?** Use the [Mac r2 download](../README.md#download) or [run from source](../README.md#run-from-source-on-macos). Mac r2 和当前源码已包含这两档速度。Windows 安装包本次未更新。
+**Where are 0.8× and 0.9×?** Use the [Mac r2 or updated Windows x64 downloads](../README.md#download) or [run from source](../README.md#run-from-source-on-macos). Mac r2、新版 Windows 安装程序/便携包和当前源码均已包含这两档速度。
 
 **Why is my Library empty?** A new `--data-dir` has separate preferences and Library roots. Reopen the original workspace or select the original export folder. 换工作区不会删除原有导出。
 

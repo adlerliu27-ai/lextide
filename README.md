@@ -11,8 +11,8 @@ Turn an English passage into speech with sentence-level subtitles. Review the te
 | Choose | What you get |
 | --- | --- |
 | [**Download for Mac · Apple silicon**](https://github.com/adlerliu27-ai/lextide/releases/download/v0.12.0/Lextide-0.12.0-r2-macOS-arm64.dmg) | v0.12.0 **r2** DMG · [Install](docs/distribution/INSTALL_EN.txt) |
-| Windows x64 · [Setup](https://github.com/adlerliu27-ai/lextide/releases/download/v0.12.0/Lextide-0.12.0-Windows-x64-setup.exe) · [Portable](https://github.com/adlerliu27-ai/lextide/releases/download/v0.12.0/Lextide-0.12.0-Windows-x64-portable.zip) | v0.12.0 · [Windows guide](packaging/windows/INSTALL_WINDOWS_EN.txt) |
-| [Run from source](#run-from-source-on-macos) | The Mac r2 build and current source include responsive Settings and the new 0.8× and 0.9× speeds. |
+| **Windows x64** · [**Setup**](https://github.com/adlerliu27-ai/lextide/releases/download/v0.12.0/Lextide-0.12.0-Windows-x64-setup.exe) · [Portable](https://github.com/adlerliu27-ai/lextide/releases/download/v0.12.0/Lextide-0.12.0-Windows-x64-portable.zip) | v0.12.0 **r2** · [Windows guide](packaging/windows/INSTALL_WINDOWS_EN.txt) |
+| [Run from source](#run-from-source-on-macos) | The Mac r2, Windows r2 and current source builds include responsive Settings and the new 0.8× and 0.9× speeds. |
 
 **Verify before opening.** Compare the full file hash with [SHA256SUMS](https://github.com/adlerliu27-ai/lextide/releases/download/v0.12.0/SHA256SUMS). On Mac, choose the file marked **r2**. [Builds, checksums and original download corrections](docs/distribution/RELEASE_NOTES.md). Stop on a mismatch or malware warning. Keep system protections enabled.
 
@@ -20,9 +20,9 @@ Turn an English passage into speech with sentence-level subtitles. Review the te
 
 The app is ad-hoc signed, without Developer ID or Apple notarization. Gatekeeper may block launch. The declared minimum is macOS 26.0. Mac r2 was tested on 27.3. Physical testing on 26.0 is pending. Run `shasum -a 256 Lextide-0.12.0-r2-macOS-arm64.dmg` before copying the app to Applications.
 
-Windows builds are unsigned. SmartScreen may warn. Use PowerShell `Get-FileHash -Algorithm SHA256` followed by the downloaded filename. Native Windows testing of the new source changes is pending.
+Windows builds are unsigned. SmartScreen may warn. Use PowerShell `Get-FileHash -Algorithm SHA256` followed by the downloaded filename. Tested on Windows 11 x64 (`26300`).
 
-[Release notes and all assets](https://github.com/adlerliu27-ai/lextide/releases/tag/v0.12.0) · [macOS build source](https://github.com/adlerliu27-ai/lextide/releases/download/v0.12.0/Lextide-0.12.0-r2-source.zip) · [Windows build source](https://github.com/adlerliu27-ai/lextide/tree/d86d50770cab90f175812071af8600ed8a16b693)
+[Release notes and all assets](https://github.com/adlerliu27-ai/lextide/releases/tag/v0.12.0) · [macOS build source](https://github.com/adlerliu27-ai/lextide/releases/download/v0.12.0/Lextide-0.12.0-r2-source.zip) · [Windows build source](https://github.com/adlerliu27-ai/lextide/tree/5cdc1210b40e3d562afaca509d11c05e80b09c18)
 
 ## Try shadowing
 
@@ -30,7 +30,7 @@ Windows builds are unsigned. SmartScreen may warn. Use PowerShell `Get-FileHash 
 
 1. Paste the lines into **Studio**. Check the reading text and punctuation. You can also import a document or review local OCR from an image.
 2. Choose an engine, voice and speaking rate. Check the privacy notes below, then select **Generate Audio**. Open the verified recording in **Listen**.
-3. Click a sentence to jump to it. On Mac r2 or the current source, listen at **0.8×**, imitate the speaker at **0.9×** and speak along at **1×**. On the original Mac or Windows builds, try **0.75×** and **1×**.
+3. Click a sentence to jump to it. Listen at **0.8×**, imitate the speaker at **0.9×** and speak along at **1×**.
 4. Outside text entry, press **Space** in Listen to pause or play. Toggle **Focus View** with **Cmd+Shift+F** on Mac or **Ctrl+Shift+F** on Windows.
 
 ### Online and offline engines
@@ -41,11 +41,11 @@ Windows builds are unsigned. SmartScreen may warn. Use PowerShell `Get-FileHash 
 
 [Setup and troubleshooting](docs/USAGE.md) · [Local OCR](docs/USAGE.md#local-image-ocr) · [Bilingual subtitles](docs/USAGE.md#existing-chinese-subtitles)
 
-## New in the Mac r2 download
+## New in the r2 downloads (Mac & Windows)
 
 Listen offers **0.75× · 0.8× · 0.9× · 1× · 1.25× · 1.5× · 2×**. Listen starts at 1×. Studio sets the rate for new speech. Changing Listen speed leaves the MP3, SRT and original subtitle timestamps intact.
 
-Settings switches between one and two columns. Long paths stack as space narrows. Cards resize with their contents while Save stays in reach. The Windows installer and portable ZIP are unchanged. [Changelog](docs/CHANGELOG.md)
+Settings switches between one and two columns. Long paths stack as space narrows. Cards resize with their contents while Save stays in reach. Both the Mac r2 DMG and the updated Windows x64 installer and portable ZIP include these changes. [Changelog](docs/CHANGELOG.md)
 
 ## Studio & Listen
 
