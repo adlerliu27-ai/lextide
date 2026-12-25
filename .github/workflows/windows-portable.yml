@@ -28,8 +28,8 @@ jobs:
           enable-cache: false
       - name: Install only the main locked desktop, test and build groups
         run: uv sync --locked --python 3.13 --extra desktop --group dev --group bundle
-      - name: Run the isolated packaging tests
-        run: uv run --offline --no-sync python -m pytest -o addopts= -p no:cacheprovider -q --basetemp="$env:RUNNER_TEMP/pytest-win" packaging/windows/test_packaging.py
+      - name: Run Windows platform, responsive UI and packaging regressions
+        run: uv run --offline --no-sync python -m pytest -o addopts= -p no:cacheprovider -q --basetemp="$env:RUNNER_TEMP/pytest-win" packaging/windows/test_packaging.py tests/test_windows_platform.py tests/ui/test_ui_settings_responsive.py tests/test_g12_playback_rate.py
       - name: Enforce Windows runtime prerequisites
         run: uv run --offline --no-sync python packaging/windows/portable.py check
       - name: Build and smoke-test the local QA archive only

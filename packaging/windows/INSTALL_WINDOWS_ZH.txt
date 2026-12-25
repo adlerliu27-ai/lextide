@@ -1,24 +1,35 @@
-Lextide 0.12.0  /  Windows 11 x64  /  未签名可移植内部测试版
+Lextide 0.12.0 (r2)  /  Windows 11 x64  /  未签名早期访问版（安装程序 EXE 与便携包 ZIP）
 UNSIGNED_DEVELOPMENT_ONLY
 NOT_AUTHENTICODE_SIGNED
 
-仅供内部测试。此包要求 64 位 Windows 11（或 Windows 10 22H2 及更新版本）。
-首次启动可能触发 Microsoft Defender SmartScreen 提示，因为此开发构建未附加商业
-Authenticode 代码签名。单独一份校验和无法证明发布者身份。
+此 Windows x64 版本要求 64 位 Windows 11（或 Windows 10 22H2 及更新版本），已包含
+自适应单/双列“设置”界面以及全部七档听读速度（0.75×、0.8×、0.9×、1×、1.25×、1.5×、2×，
+默认 1×）。应用内版本号仍显示 0.12.0，可通过 Read Me\BUILD.txt 查看完整构建提交号。
 
-1. 确认来源可信。在下载目录打开 Windows PowerShell，执行：
-     Get-FileHash -Algorithm SHA256 Lextide-0.12.0-Windows-x64-portable.zip
-   与可信渠道给出的完整 SHA-256 逐位比对，不一致时立即停止。
-2. 将压缩包完整解压至全新的用户可写目录（例如 %LOCALAPPDATA%\Programs\Lextide），
-   务必保持 Lextide.exe 与 _internal 目录位于同一层级。阅读 Read Me 与 licenses
-   目录中的许可声明与构建信息。
-3. 运行 Lextide.exe。如果系统提示无法验证发布者，先取消并重新核对来源。仅在你
-   完全信任该副本且设备策略允许时，可点击“更多信息”后选择“仍要运行”。请勿关闭
-   Microsoft Defender 或系统安全防护；若提示已损坏、被篡改或含恶意软件，请立即停止。
+首次运行安装程序或主程序时可能触发 Microsoft Defender SmartScreen 提示，因为此开发
+构建未附加商业 Authenticode 代码签名。单独一份校验和无法证明发布者身份。
+
+1. 确认下载来源可信，并在下载目录打开 Windows PowerShell，核对完整 64 位 SHA-256：
+   - 安装程序版：
+       Get-FileHash -Algorithm SHA256 Lextide-0.12.0-Windows-x64-setup.exe
+   - 便携压缩包版：
+       Get-FileHash -Algorithm SHA256 Lextide-0.12.0-Windows-x64-portable.zip
+   请与官方 Release 页 SHA256SUMS 逐位比对，不一致时立即停止。
+2. 安装或解压：
+   - 安装程序 EXE（推荐）：运行 Lextide-0.12.0-Windows-x64-setup.exe。默认无需管理员
+     权限即可按当前用户安装至 %LOCALAPPDATA%\Programs\Lextide（支持中英文安装向导、开始
+     菜单快捷方式与可选桌面图标），并可直接覆盖升级旧版 0.12.0 安装程序副本。
+   - 便携包 ZIP：将压缩包完整解压至全新的用户可写目录（例如 %LOCALAPPDATA%\Programs\Lextide），
+     务必保持 Lextide.exe 与 _internal 目录位于同一层级。
+   使用前请阅读程序目录内 Read Me 与 licenses 中的许可声明与构建信息。
+3. 启动 Lextide。如果系统提示无法验证发布者，先取消并重新核对下载来源与 SHA-256。
+   仅在你完全信任该副本且本机策略允许时，可点击“更多信息”后选择“仍要运行”。请勿关闭
+   Microsoft Defender 或系统安全防护；若提示文件已损坏、被篡改或含恶意软件，请立即停止。
 4. 音频导出与校验需在“设置”中配置外部 FFmpeg 与 ffprobe（或加入 PATH），Qt 播放库
    不自带这两个命令行工具。本地图片 OCR 使用本机 Tesseract（需包含 eng 与 chi_sim
-   语言包），采用识别结果前请先核对。Kokoro 离线语音需另备独立 Python 3.13 运行环境、
-   模型与音色。Edge 仅在你每次明确授权后在线发送审核正文。
+   语言包），采用识别结果前请逐行核对。Kokoro 离线语音需另备独立 Python 3.13 运行环境、
+   模型与音色。Edge 仅在你每次明确授权后在线发送已审阅正文。
 
-卸载时请先退出 Lextide 及其后台进程，只删除解压出的程序目录；%LOCALAPPDATA%\Lextide
-下的设置、模型、分块缓存以及自行选择的任务和音频输出目录会保留，请按需单独备份。
+卸载方式：先退出 Lextide 及其后台进程；安装程序版可在 Windows“设置 > 应用 > 已安装的
+应用”中标准卸载，便携版只需删除解压出的程序目录。%LOCALAPPDATA%\Lextide 下的偏好设置、
+双语字幕侧车、模型、分块缓存以及自行选择的输出目录会保留，请按需单独备份或清理。

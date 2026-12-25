@@ -11,6 +11,8 @@ from PySide6.QtGui import QColor, QIcon, QPainter, QPalette, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QApplication
 
+from .._platform import ensure_windows_offscreen_fonts
+
 ASSETS = Path(__file__).parent / "assets"
 
 LIGHT = {
@@ -143,6 +145,7 @@ def apply_theme(preference: str = "system") -> dict[str, str]:
     app = QApplication.instance()
     if app is None:
         raise RuntimeError("Create QApplication before applying a theme")
+    ensure_windows_offscreen_fonts(app)
     c = DARK if resolved_theme(preference) == "dark" else LIGHT
     palette = QPalette()
     for role, key in (

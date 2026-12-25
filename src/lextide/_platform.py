@@ -66,6 +66,41 @@ def subprocess_popen_kwargs() -> dict[str, int]:
     return {}
 
 
+def ensure_windows_offscreen_fonts(app: object | None = None) -> None:
+    """Register standard Windows UI fonts when qoffscreen starts with an empty font DB."""
+    if not IS_WINDOWS:
+        return
+    try:
+        from PySide6.QtGui import QFont, QFontDatabase
+        from PySide6.QtWidgets import QApplication
+    except ImportError:
+        return
+    instance = app if app is not None else QApplication.instance()
+    if instance is None or getattr(instance, "platformName", lambda: "")() != "offscreen":
+        return
+    families = set(QFontDatabase.families())
+    if not families:
+        win_root = os.environ.get("SystemRoot") or os.environ.get("WINDIR") or r"C:\Windows"
+        fonts_dir = Path(win_root) / "Fonts"
+        for filename in (
+            "msyh.ttc",
+            "msyhbd.ttc",
+            "segoeui.ttf",
+            "segoeuib.ttf",
+            "seguisb.ttf",
+            "consola.ttf",
+        ):
+            candidate = fonts_dir / filename
+            if candidate.is_file():
+                QFontDatabase.addApplicationFont(str(candidate))
+        families = set(QFontDatabase.families())
+    for preferred in ("Microsoft YaHei UI", "Segoe UI"):
+        if preferred in families:
+            if instance.font().family() != preferred:
+                instance.setFont(QFont(preferred))
+            break
+
+
 def media_tool_candidates(name: str, *, which_fn=None) -> list[str | None]:
     import shutil
 

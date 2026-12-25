@@ -1,32 +1,46 @@
-Lextide 0.12.0  /  Windows 11 x64  /  Unsigned Portable Early Access
+Lextide 0.12.0 (r2)  /  Windows 11 x64  /  Unsigned Early Access (Setup EXE & Portable ZIP)
 UNSIGNED_DEVELOPMENT_ONLY
 NOT_AUTHENTICODE_SIGNED
 
-Internal testing only. This Windows x64 portable package requires 64-bit
-Windows 11 (or Windows 10 22H2+). Microsoft Defender SmartScreen may warn on
-first launch because this development build has no commercial Authenticode
-EV/OV signature. A local checksum alone cannot establish who made it.
+This Windows x64 release requires 64-bit Windows 11 (or Windows 10 22H2+). It
+includes the responsive 1/2-column Settings workspace and all seven listening
+speeds (0.75x, 0.8x, 0.9x, 1x, 1.25x, 1.5x and 2x; default 1x). The app still
+reports version 0.12.0; verify the build commit in Read Me\BUILD.txt.
 
-1. Confirm the source and compare the entire SHA-256 with a trusted release
-   record. In Windows PowerShell, run:
+Microsoft Defender SmartScreen may warn on first launch because this build has
+no commercial Authenticode EV/OV signature. A local checksum alone cannot
+establish who made it.
+
+1. Confirm the download source and compare the full 64-character SHA-256 with
+   SHA256SUMS on the official GitHub Release page. In Windows PowerShell, run:
+     Get-FileHash -Algorithm SHA256 Lextide-0.12.0-Windows-x64-setup.exe
+   or, for the portable archive:
      Get-FileHash -Algorithm SHA256 Lextide-0.12.0-Windows-x64-portable.zip
-   Stop on any mismatch.
-2. Extract the entire archive into a fresh user-writable folder (for example,
-   %LOCALAPPDATA%\Programs\Lextide). Keep Lextide.exe and the _internal folder
-   together in the same directory. Read the notices and build identity inside
-   Read Me and licenses.
-3. Launch Lextide.exe. If SmartScreen cannot verify the publisher, cancel and
-   recheck the source. Only if you trust this exact copy, choose More info >
-   Run anyway if offered by local policy. Do not disable Microsoft Defender or
-   system security controls. If the archive is flagged as damaged, changed or
-   malicious, stop immediately.
+   Stop immediately on any mismatch.
+2. Install or extract:
+   - Setup EXE (recommended): Run Lextide-0.12.0-Windows-x64-setup.exe. It
+     installs per-user by default under %LOCALAPPDATA%\Programs\Lextide without
+     requiring administrator rights, adds a Start Menu shortcut (and an optional
+     Desktop shortcut), and upgrades an earlier 0.12.0 Setup installation in
+     place.
+   - Portable ZIP: Extract the entire archive into a fresh user-writable folder
+     (for example, %LOCALAPPDATA%\Programs\Lextide-Portable). Keep Lextide.exe
+     and the _internal folder together in the same directory.
+   Read the notices and build identity inside Read Me and licenses.
+3. Launch Lextide. If SmartScreen cannot verify the publisher, cancel and
+   recheck the source and SHA-256. Only if you trust this exact copy, choose
+   More info > Run anyway if offered by local policy. Do not disable Microsoft
+   Defender or system security controls. Stop if Windows flags the file as
+   damaged, altered or malicious.
 4. Configure external FFmpeg and ffprobe in Settings (or on PATH) for MP3
-   export and verification. Qt Multimedia playback libraries do not supply
+   export and verification; Qt Multimedia playback libraries do not provide
    those CLI tools. Configure local Tesseract (with eng and chi_sim traineddata)
-   for local image OCR; review OCR output before adopting it. Kokoro offline
-   speech requires a separate Python 3.13 runtime, model and voices. Edge
-   sends reviewed text online only after your explicit per-run approval.
+   for local image OCR and review recognized text before adopting it. Kokoro
+   offline speech requires a separate Python 3.13 runtime, model and voices.
+   Edge sends reviewed text online only after your explicit per-run approval.
 
-To remove this copy, close Lextide and delete only the extracted program
-folder. User settings, models and chunk cache remain under %LOCALAPPDATA%\Lextide
-alongside your chosen output and task directories unless removed separately.
+To remove Lextide: close Lextide first, then uninstall via Windows Settings >
+Apps > Installed apps (for Setup EXE) or delete only the extracted program
+folder (for Portable ZIP). User preferences, subtitle sidecars, models and chunk
+cache remain under %LOCALAPPDATA%\Lextide alongside your output folders unless
+removed separately.

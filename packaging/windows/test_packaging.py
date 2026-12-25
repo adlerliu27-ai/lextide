@@ -139,3 +139,31 @@ def test_external_tools_require_both_languages(tmp_path, monkeypatch):
         portable.subprocess, "check_output", lambda *args, **kwargs: b"eng\r\nchi_sim\r\n"
     )
     assert portable.external_tools() == []
+
+
+def test_inno_setup_script_generation_and_iscc_discovery(tmp_path, monkeypatch):
+    import importlib.util
+
+    script_path = HERE.parents[1] / "scripts/build_windows.py"
+    spec = importlib.util.spec_from_file_location("build_windows", script_path)
+    build_windows = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(build_windows)
+
+    fake_inno = tmp_path / "Inno Setup"
+    (fake_inno / "Languages").mkdir(parents=True)
+    fake_iscc = fake_inno / "ISCC.exe"
+    fake_iscc.write_bytes(b"MZ")
+    (fake_inno / "Languages" / "ChineseSimplified.isl").write_text("", encoding="utf-8")
+
+    monkeypatch.setenv("LEXTIDE_ISCC", str(fake_iscc))
+    assert build_windows._find_iscc() == str(fake_iscc)
+
+    out_dir = tmp_path / "build-out"
+    out_dir.mkdir()
+    iss = build_windows._write_inno_setup_script(out_dir, "0.12.0", iscc_path=str(fake_iscc))
+    body = iss.read_text(encoding="utf-8-sig")
+    assert "AppId={{7D4D3A9E-46B8-4D95-9E12-6C5F0B9E0120}}" in body
+    assert "PrivilegesRequired=lowest" in body
+    assert "WizardStyle=modern" in body
+    assert "CloseApplications=yes" in body
+    assert "ChineseSimplified.isl" in body

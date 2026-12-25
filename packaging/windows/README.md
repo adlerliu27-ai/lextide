@@ -2,8 +2,8 @@
 
 This directory contains the native Windows 11 x64 packaging specification, launcher, preflight verifier and installation guides for Lextide `0.12.0`.
 
-- **OS shell boundary (`src/lextide/_platform.py`)**: Win32 `LockFileEx` shared/exclusive non-blocking file locks, `CreateFileW` (`FILE_FLAG_OPEN_REPARSE_POINT` + binary CRT descriptors) reparse-point & junction protection, Win32 Job Object (`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`) supervisor & child process-tree reaping, graceful `.cancel` sentinel + `SIGBREAK` worker cancellation, Windows 11 `AppUserModelID`, DWM immersive dark titlebar, `%LOCALAPPDATA%\Lextide` storage layout and local **Tesseract** (`eng` + `chi_sim`) OCR.
-- **Frozen core & Carbon UI**: Reused directly from macOS `0.12.0` without rewriting business logic, online consent gates, G11 Edge request coordination or media/subtitle verification.
+- **OS shell boundary (`src/lextide/_platform.py`)**: Win32 `LockFileEx` shared/exclusive non-blocking file locks, `CreateFileW` (`FILE_FLAG_OPEN_REPARSE_POINT` + binary CRT descriptors) reparse-point & junction protection, Win32 Job Object (`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`) supervisor & child process-tree reaping, graceful `.cancel` sentinel + `SIGBREAK` worker cancellation, Windows 11 `AppUserModelID`, DWM immersive dark titlebar, automatic `QT_QPA_PLATFORM=offscreen` proportional Windows system font registration, `%LOCALAPPDATA%\Lextide` storage layout and local **Tesseract** (`eng` + `chi_sim`) OCR.
+- **Frozen core & Carbon UI**: Reused directly from macOS `0.12.0` (`r2`), including the 7 listening speeds (`0.75×` · `0.8×` · `0.9×` · `1×` · `1.25×` · `1.5×` · `2×`) and responsive 1/2-column Settings workspace with non-overlay scrollbar gutter compensation, without rewriting business logic, online consent gates, G11 Edge request coordination or media/subtitle verification.
 
 ```text
 WINDOWS_IMPLEMENTATION_OWNER = ANTIGRAVITY

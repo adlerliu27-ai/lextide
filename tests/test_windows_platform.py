@@ -84,3 +84,23 @@ def test_ntfs_junction_is_detected_and_refused(tmp_path: Path):
             pf.open_regular_readonly(junction)
     finally:
         os.rmdir(junction)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows offscreen font check is win32-only")
+def test_windows_offscreen_registers_proportional_ui_fonts():
+    pytest.importorskip("PySide6.QtWidgets")
+    env = dict(os.environ, QT_QPA_PLATFORM="offscreen")
+    code = (
+        "from PySide6.QtGui import QFontDatabase; "
+        "from PySide6.QtWidgets import QApplication; "
+        "from lextide._platform import ensure_windows_offscreen_fonts; "
+        "app = QApplication([]); "
+        "ensure_windows_offscreen_fonts(app); "
+        "fams = set(QFontDatabase.families()); "
+        "assert {'Segoe UI'} <= fams or {'Microsoft YaHei UI'} <= fams, fams; "
+        "sample = 'Optional FFmpeg executable; blank uses local detection'; "
+        "adv = app.fontMetrics().horizontalAdvance(sample); "
+        "assert adv < 450, adv"
+    )
+    res = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True)
+    assert res.returncode == 0, res.stderr

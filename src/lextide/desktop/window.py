@@ -25,7 +25,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .._platform import IS_WINDOWS, set_windows_dark_titlebar
+from .._platform import IS_WINDOWS, ensure_windows_offscreen_fonts, set_windows_dark_titlebar
 from .bilingual_ui import CHINESE_ROLE, TranscriptDelegate
 from .i18n import current_language, tr
 from .localized import (
@@ -160,6 +160,7 @@ class MainWindow(QMainWindow):
     SETTINGS_TWO_COLUMN_BREAKPOINT = 1280
 
     def __init__(self) -> None:
+        ensure_windows_offscreen_fonts()
         super().__init__()
         self.close_allowed = False
         self._theme_preference = "system"
